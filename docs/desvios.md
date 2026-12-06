@@ -25,7 +25,13 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
 - Nombres de jurisdicción/unidad cambian entre años (sufijo "S.E.M.", etc.); se normaliza por código.
 - El catálogo respondió 403 (CloudFront) al User-Agent identificable; los ZIP se bajaron a mano. Ver `logs/etapa1-sonda.log`.
 - Cobertura: 2024, 2025 y 2026 hasta junio. No hay 2015–2023.
-- Compromiso en AC es igual a devengado en las filas de AC observadas (viene así de la fuente); EMAEE no trae compromiso.
+- Compromiso en AC es igual a devengado en el 100 % de las filas de los cierres de diciembre de 2024 y 2025: 1 018 de 1 018 en 2024-12-31 y 1 030 de 1 030 en 2025-12-31. En los cortes parciales no se cumple esa igualdad en todas las filas. En el recorte del último corte disponible de cada ejercicio (diciembre de 2024, diciembre de 2025 y junio de 2026), son iguales en 2 664 de 3 104 filas AC; en una fila el devengado supera al compromiso. Viene así de la fuente; EMAEE no trae compromiso.
+
+  Comando reproducible desde la raíz del repo, con las dependencias del README instaladas: agrupa las filas AC por `fecha_corte` en ese recorte y muestra iguales/total y la cantidad de filas con devengado mayor que compromiso, por corte y en total.
+
+  ```sh
+  .venv/bin/python -c "import duckdb; q = \"WITH ac AS (SELECT fecha_corte, CAST(compromiso AS DECIMAL(20,2)) AS c, CAST(devengado AS DECIMAL(20,2)) AS d FROM read_csv('data/processed/hecho_agregado.csv', all_varchar=true) WHERE tipo = 'AC' QUALIFY fecha_corte = max(fecha_corte) OVER (PARTITION BY ejercicio)) SELECT coalesce(fecha_corte, 'Últimos cortes'), count(*) FILTER (WHERE c = d), count(*), count(*) FILTER (WHERE d > c) FROM ac GROUP BY GROUPING SETS ((fecha_corte), ()) ORDER BY fecha_corte NULLS LAST\"; print('Corte | Iguales/total | Devengado > compromiso'); [print(f'{corte} | {iguales}/{total} | {mayores}') for corte, iguales, total, mayores in duckdb.sql(q).fetchall()]"
+  ```
 
 ## Pendientes
 Ver README.
