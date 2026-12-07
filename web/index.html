@@ -154,6 +154,7 @@
         <div class="panel-head">
           <h2>Detalle de filas</h2>
           <div class="inline-fields">
+            <label class="check"><input type="checkbox" id="detail-all"> <span>Ver todas las columnas</span></label>
             <div class="field field--inline">
               <label for="page-size">Filas por página</label>
               <select id="page-size">
@@ -167,6 +168,9 @@
         <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de detalle, desplazable" id="detail-scroll">
           <table id="detail-table"></table>
         </div>
+        <p class="detail-caption" id="detail-caption-cards"></p>
+        <ul class="cards" id="detail-cards" aria-label="Detalle de filas"></ul>
+        <p class="hint" id="detail-note"></p>
         <nav class="pager" aria-label="Paginación">
           <button type="button" id="pg-prev">← Anterior</button>
           <span id="pg-info" aria-live="polite"></span>

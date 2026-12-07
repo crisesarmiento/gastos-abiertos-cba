@@ -39,6 +39,9 @@ Para actualizar los datos: `ingest-official` → `export_web` → commit de `web
 4. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.export_web` y `python3 -m http.server -d web 8000`.
 5. Tests: `.venv/bin/python -m pytest -q` (25, sin red).
 
+Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
+El chequeo sirve `web/` solo en local y deja el reporte JSON en `/tmp/opencode/gastos-6-detalle.json` (configurable con `DETALLE_REPORT`).
+
 ## Estado de cada comando
 `inventory`, `ingest-official`: funcionan. `download-official`: implementado, solo con mocks (User-Agent identificable, sin mail; delay 10 s; para ante 403, exit 3). `crawl-api`: **no implementado** (v1 sin API).
 

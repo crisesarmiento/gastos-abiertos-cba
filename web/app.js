@@ -69,7 +69,7 @@
   var state = {
     tab: 'anual', tipo: 'AC', ejercicio: 2025, jur: '', unidad: '', programa: '', partida: '',
     metric: 'devengado', compare: false, dim: 'jur', n: 10,
-    sortKey: 'd', sortDir: -1, page: 0, pageSize: 25
+    sortKey: 'd', sortDir: -1, page: 0, pageSize: 25, detailAll: false
   };
   var TABS = ['anual', 'top', 'detalle', 'prov'];
 
@@ -192,12 +192,16 @@
   }
 
   function metricAvailability() {
-    var avail = state.tipo === 'AC';
+    // En Detalle, Compromiso queda disponible también para EMAEE: se ve «n/d» (no informado), nunca 0.
+    var inDetail = state.tab === 'detalle';
+    var avail = state.tipo === 'AC' || inDetail;
     var radio = document.querySelector('input[name="metric"][value="compromiso"]');
     radio.disabled = !avail;
     if (!avail && state.metric === 'compromiso') state.metric = 'devengado';
     var cmp = state.compare && !filtersActive();
-    $('metric-hint').textContent = (!avail && !cmp) ? 'Compromiso no está informado para EMAEE.' : '';
+    var hint = '';
+    if (state.tipo !== 'AC' && !cmp) hint = inDetail ? 'Compromiso no está informado para EMAEE: en Detalle se ve «n/d».' : 'Compromiso no está informado para EMAEE.';
+    $('metric-hint').textContent = hint;
     document.querySelector('input[name="metric"][value="' + state.metric + '"]').checked = true;
   }
 
@@ -316,6 +320,38 @@
   }
 
   // --- Detalle ---
+  // Montos en pesos enteros (por defecto) o con centavos («Ver todas»). Todo con BigInt.
+  // Redondeo al peso más cercano, mitades hacia afuera del cero (p. ej. 808.490,50 → 808.491).
+  function moneyWhole(v) {
+    if (v == null) return 's/d';
+    var neg = v < 0n, a = neg ? -v : v;
+    return (neg ? '-' : '') + '$ ' + nf0.format((a + 50n) / 100n);
+  }
+  // Texto de un monto de una fila: «n/d» si la fuente no informa compromiso de EMAEE, «s/d» si falta otro dato.
+  function amountText(r, k, all) {
+    var v = r[k];
+    if (v == null) return (k === 'c' && r.t === 'EMAEE') ? 'n/d' : 's/d';
+    return all ? money(v) : moneyWhole(v);
+  }
+  // % del vigente = métrica ÷ vigente. «—» si el vigente es 0 o no está informado, o si falta la métrica.
+  function pctText(r, f) {
+    var m = r[f], v = r.v;
+    if (m == null || v == null || v === 0n) return '—';
+    return nfPct.format(ratio(m, v)); // float solo para mostrar el porcentaje
+  }
+  function rowKey(r) { return [r.t, r.y, r.jc, r.u, r.p, r.pc].join('|'); }
+  // Nombre crudo opcional (contrato para #9): se ve solo si viene en los datos y difiere del mostrado.
+  var RAW = { jn: ['jnr', 'jn'], u: ['ur', 'u'], p: ['pr', 'p'], pn: ['pnr', 'pn'] };
+  function rawName(r, k) {
+    var x = RAW[k];
+    var raw = x ? r[x[0]] : null;
+    return (raw != null && raw !== '' && raw !== r[x[1]]) ? String(raw) : '';
+  }
+  function rawLine(r, k) {
+    var raw = rawName(r, k);
+    return raw ? '<small class="raw">En la fuente: ' + esc(raw) + '</small>' : '';
+  }
+
   var COLS = [
     { k: 'jn', label: 'Jurisdicción', get: function (r) { return r.jc + ' · ' + r.jn; } },
     { k: 'u', label: 'Unidad', get: function (r) { return r.u; } },
@@ -326,42 +362,123 @@
     { k: 'd', label: 'Devengado', num: true },
     { k: 'g', label: 'Pagado', num: true }
   ];
+  function colByKey(k) { return COLS.filter(function (c) { return c.k === k; })[0]; }
+  // Columnas visibles: 4 de texto + métrica activa + % del vigente; con «Ver todas», las cuatro etapas.
+  function visibleCols() {
+    var f = METRICS[state.metric].f, all = state.detailAll;
+    var cols = COLS.slice(0, 4).concat(all ? COLS.slice(4) : [colByKey(f)]);
+    if (state.metric !== 'vigente') cols.push({ k: 'pct', label: METRICS[state.metric].label + ' / vigente', num: true, pct: true });
+    return cols;
+  }
+
+  function detailCaption(col, dir) {
+    var corte = META.cortes[state.tipo + '-' + state.ejercicio];
+    var acum = corte ? 'acumulado al ' + fechaCorta(corte) + (isPartial(state.ejercicio, state.tipo) ? ' (parcial)' : '') : 'acumulado al corte';
+    return state.tipo + ' · ejercicio ' + state.ejercicio + ' · ' + acum + ' · pesos corrientes · ordenado por ' +
+      col.label.toLowerCase() + (dir > 0 ? ' (menor a mayor)' : ' (mayor a menor)');
+  }
+
   function renderDetail(rows) {
-    var col = COLS.filter(function (c) { return c.k === state.sortKey; })[0] || COLS[6];
+    var f = METRICS[state.metric].f, all = state.detailAll;
+    var cols = visibleCols();
+    if (!cols.some(function (c) { return c.k === state.sortKey; })) { state.sortKey = f; state.sortDir = -1; }
+    var col = colByKey(state.sortKey);
     var dir = state.sortDir;
     var sorted = rows.slice().sort(function (a, b) {
+      var o;
       if (col.num) {
         var x = a[col.k], y = b[col.k];
-        if (x == null && y == null) return 0;
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return cmp(x, y) * dir;
+        if (x == null && y == null) o = 0;
+        else if (x == null) return 1;
+        else if (y == null) return -1;
+        else o = cmp(x, y) * dir;
+      } else {
+        o = col.get(a).localeCompare(col.get(b), 'es', { numeric: true }) * dir;
       }
-      return col.get(a).localeCompare(col.get(b), 'es', { numeric: true }) * dir;
+      if (o) return o;
+      var ka = rowKey(a), kb = rowKey(b); // desempate estable: las filas no «saltan» al paginar
+      return ka < kb ? -1 : (ka > kb ? 1 : 0);
     });
     var pages = Math.max(1, Math.ceil(sorted.length / state.pageSize));
     state.page = Math.min(state.page, pages - 1);
     var slice = sorted.slice(state.page * state.pageSize, (state.page + 1) * state.pageSize);
 
-    var head = COLS.map(function (c) {
+    var head = cols.map(function (c) {
+      var cls = c.num ? 'num' : '';
+      if (c.pct) return '<th scope="col" class="' + cls + '">' + esc(c.label) + '</th>';
       var sel = c.k === state.sortKey;
-      return '<th scope="col" class="' + (c.num ? 'num' : '') + '" aria-sort="' + (sel ? (dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
+      return '<th scope="col" class="' + cls + '" aria-sort="' + (sel ? (dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
         '<button type="button" data-sort="' + c.k + '">' + esc(c.label) + '<span class="arrow" aria-hidden="true">' + (sel ? (dir > 0 ? '▲' : '▼') : '') + '</span></button></th>';
     }).join('');
-    var body = slice.map(function (r) {
-      return '<tr><td>' + esc(COLS[0].get(r)) + '</td><td>' + esc(r.u) + '</td><td>' + esc(r.p) + '</td><td>' + esc(COLS[3].get(r)) + '</td>' +
-        ['v', 'c', 'd', 'g'].map(function (k) {
-          return r[k] == null ? '<td class="num nd">s/d</td>' : '<td class="num">' + esc(money(r[k])) + '</td>';
-        }).join('') + '</tr>';
+
+    var seenND = false, seenSD = false;
+    function note(txt) { if (txt === 'n/d') seenND = true; else if (txt === 's/d') seenSD = true; }
+    var body = slice.map(function (r, i) {
+      var cells = cols.map(function (c) {
+        if (c.pct) return '<td class="num detail-ratio">' + esc(pctText(r, f)) + '</td>';
+        if (!c.num) return '<td>' + esc(c.get(r)) + (all ? rawLine(r, c.k) : '') + '</td>';
+        var t = amountText(r, c.k, all); note(t);
+        var nd = (t === 'n/d' || t === 's/d');
+        var title = t === 'n/d' ? ' title="no informado por la fuente"' : (t === 's/d' ? ' title="sin dato en la fuente"' : '');
+        return '<td class="num' + (nd ? ' nd' : '') + (c.k === f ? ' detail-amount' : '') + '"' + title + '>' + esc(t) + '</td>';
+      }).join('');
+      return '<tr class="' + (i % 2 ? 'alt' : '') + '" data-row-key="' + esc(rowKey(r)) + '">' + cells + '</tr>';
     }).join('');
+
     var foot = '<tr><th scope="row" colspan="4">Total de ' + nf0.format(rows.length) + ' filas filtradas (todas las páginas)</th>' +
-      ['v', 'c', 'd', 'g'].map(function (k) { var t = sum(rows, k); return '<td class="num">' + esc(money(t)) + '</td>'; }).join('') + '</tr>';
-    $('detail-table').innerHTML = '<caption>' + esc(state.tipo) + ' · ejercicio ' + state.ejercicio + ' · ordenado por ' + esc(col.label.toLowerCase()) + (dir > 0 ? ' (menor a mayor)' : ' (mayor a menor)') + '</caption>' +
-      '<thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td colspan="8" class="empty">No hay filas para este filtro.</td></tr>') + '</tbody><tfoot>' + foot + '</tfoot>';
+      cols.slice(4).map(function (c) {
+        if (c.pct) {
+          var tm = sum(rows, f), tv = sum(rows, 'v');
+          return '<td class="num">' + esc(tm == null || !tv ? '—' : nfPct.format(ratio(tm, tv))) + '</td>';
+        }
+        var t = sum(rows, c.k);
+        var txt = t == null ? ((c.k === 'c' && state.tipo === 'EMAEE') ? 'n/d' : 's/d') : (all ? money(t) : moneyWhole(t));
+        return '<td class="num">' + esc(txt) + '</td>';
+      }).join('') + '</tr>';
+
+    var caption = detailCaption(col, dir);
+    var table = $('detail-table');
+    table.classList.toggle('is-all', all);
+    table.innerHTML = '<caption>' + esc(caption) + '</caption>' +
+      '<thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td colspan="' + cols.length + '" class="empty">No hay filas para este filtro.</td></tr>') + '</tbody><tfoot>' + foot + '</tfoot>';
+
+    // Tarjetas (menos de 900 px): una por fila, con el monto de la métrica activa al principio.
+    var metricLabel = METRICS[state.metric].label;
+    $('detail-caption-cards').textContent = caption;
+    $('detail-cards').innerHTML = slice.length ? slice.map(function (r) {
+      var amt = amountText(r, f, all);
+      var why = amt === 'n/d' ? '<span class="nd-why">no informado por la fuente</span>' : '';
+      // Cada nombre crudo queda pegado, debajo, del texto corregido que corresponde (solo en «Ver todas»).
+      var sub = [['jn', COLS[0].get(r)], ['u', r.u], ['pn', COLS[3].get(r)]].map(function (x) {
+        return '<span class="card-part" data-field="' + x[0] + '">' + esc(x[1]) + (all ? rawLine(r, x[0]) : '') + '</span>';
+      }).join(' · ');
+      var ratioHtml = state.metric === 'vigente' ? '' :
+        '<p class="card-ratio"><span class="detail-ratio">' + esc(pctText(r, f)) + '</span> <span>del vigente</span></p>';
+      var list = all ? '<dl class="card-all">' + COLS.slice(4).map(function (c) {
+        var t = amountText(r, c.k, true);
+        return '<div' + (c.k === f ? ' class="is-active"' : '') + '><dt>' + esc(c.label) + '</dt><dd class="' + ((t === 'n/d' || t === 's/d') ? 'nd' : '') + '">' + esc(t) + '</dd></div>';
+      }).join('') + '</dl>' : '';
+      return '<li class="card" data-row-key="' + esc(rowKey(r)) + '">' +
+        '<h3 class="card-title">' + esc(r.p) + '</h3>' + (all ? rawLine(r, 'p') : '') +
+        '<p class="card-sub">' + sub + '</p>' +
+        '<p class="card-metric"><span class="card-label">' + esc(metricLabel) + '</span> <span class="detail-amount' + ((amt === 'n/d' || amt === 's/d') ? ' nd' : '') + '">' + esc(amt) + '</span>' + why + '</p>' +
+        ratioHtml + list +
+        '<div class="marks-slot"></div></li>';
+    }).join('') : '<li class="empty">No hay filas para este filtro.</li>';
+
+    var nota = [];
+    if (seenND) nota.push('n/d: no informado por la fuente (compromiso de EMAEE).');
+    if (seenSD) nota.push('s/d: sin dato en la fuente.');
+    $('detail-note').textContent = nota.join(' ');
+
     var from = sorted.length ? state.page * state.pageSize + 1 : 0;
     $('pg-info').textContent = 'Filas ' + nf0.format(from) + '–' + nf0.format(Math.min(sorted.length, (state.page + 1) * state.pageSize)) + ' de ' + nf0.format(sorted.length) + ' · página ' + (state.page + 1) + ' de ' + pages;
     $('pg-prev').disabled = state.page === 0;
     $('pg-next').disabled = state.page >= pages - 1;
+  }
+  function scrollDetailIntoView() {
+    var el = $('detail-scroll').offsetParent ? $('detail-scroll') : $('detail-cards');
+    el.scrollIntoView({ block: 'nearest' });
   }
 
   function renderNotas() {
@@ -377,6 +494,15 @@
       $('panel-' + t).hidden = !on;
       if (on && focus) b.focus();
     });
+  }
+
+  // Cambia de vista. Compromiso en EMAEE solo existe en Detalle: si se sale de ahí, la métrica vuelve a Devengado.
+  function switchTab(name, focus) {
+    var before = state.metric;
+    showTab(name, focus);
+    metricAvailability();
+    if (state.metric !== before) { state.sortKey = METRICS[state.metric].f; state.sortDir = -1; state.page = 0; renderAll(); if (focus) $('tab-' + name).focus(); }
+    else writeHash();
   }
 
   function renderAll() {
@@ -412,13 +538,14 @@
     $('top-dim').addEventListener('change', function (e) { state.dim = e.target.value; renderAll(); });
     $('top-n').addEventListener('change', function (e) { state.n = +e.target.value; renderAll(); });
     $('page-size').addEventListener('change', function (e) { state.pageSize = +e.target.value; state.page = 0; renderAll(); });
-    $('pg-prev').addEventListener('click', function () { state.page = Math.max(0, state.page - 1); renderDetail(currentRows()); $('detail-scroll').scrollIntoView({ block: 'nearest' }); });
-    $('pg-next').addEventListener('click', function () { state.page++; renderDetail(currentRows()); $('detail-scroll').scrollIntoView({ block: 'nearest' }); });
+    $('pg-prev').addEventListener('click', function () { state.page = Math.max(0, state.page - 1); renderDetail(currentRows()); scrollDetailIntoView(); });
+    $('pg-next').addEventListener('click', function () { state.page++; renderDetail(currentRows()); scrollDetailIntoView(); });
+    $('detail-all').addEventListener('change', function (e) { state.detailAll = e.target.checked; state.page = 0; renderDetail(currentRows()); });
     $('detail-table').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-sort]');
       if (!b) return;
       var k = b.getAttribute('data-sort');
-      if (state.sortKey === k) state.sortDir = -state.sortDir; else { state.sortKey = k; state.sortDir = COLS.filter(function (c) { return c.k === k; })[0].num ? -1 : 1; }
+      if (state.sortKey === k) state.sortDir = -state.sortDir; else { state.sortKey = k; state.sortDir = colByKey(k).num ? -1 : 1; }
       state.page = 0;
       renderDetail(currentRows());
       var nb = document.querySelector('#detail-table button[data-sort="' + k + '"]');
@@ -433,7 +560,7 @@
     // Pestañas con teclado (flechas, inicio, fin)
     var tabs = document.querySelector('.tabs');
     tabs.addEventListener('click', function (e) {
-      var b = e.target.closest('[role="tab"]'); if (b) { showTab(b.dataset.tab); writeHash(); }
+      var b = e.target.closest('[role="tab"]'); if (b) switchTab(b.dataset.tab);
     });
     tabs.addEventListener('keydown', function (e) {
       var i = TABS.indexOf(state.tab), n = TABS.length, j = null;
@@ -441,7 +568,7 @@
       else if (e.key === 'ArrowLeft') j = (i - 1 + n) % n;
       else if (e.key === 'Home') j = 0;
       else if (e.key === 'End') j = n - 1;
-      if (j != null) { e.preventDefault(); showTab(TABS[j], true); writeHash(); }
+      if (j != null) { e.preventDefault(); switchTab(TABS[j], true); }
     });
 
     // En móvil, los filtros arrancan plegados
@@ -463,8 +590,11 @@
     if (res[0].unidad_monto !== 'centavos') throw new Error('los montos de gastos.json no están en centavos (unidad_monto=' + res[0].unidad_monto + ')');
     var cols = res[0].columnas, idx = {};
     cols.forEach(function (c, i) { idx[c] = i; });
+    // Columnas opcionales con el nombre crudo de la fuente (hoy no existen en gastos.json). Ver contrato para #9.
+    var raw = function (f, name) { return idx[name] == null ? null : f[idx[name]]; };
     DATA = res[0].filas.map(function (f) {
       return {
+        jnr: raw(f, 'jur_nombre_crudo'), ur: raw(f, 'unidad_crudo'), pr: raw(f, 'programa_crudo'), pnr: raw(f, 'partida_nombre_crudo'),
         t: f[idx.tipo], y: f[idx.ejercicio], corte: f[idx.fecha_corte], jc: f[idx.jur_codigo], jn: f[idx.jur_nombre],
         u: f[idx.unidad], p: f[idx.programa], pc: f[idx.partida_codigo], pn: f[idx.partida_nombre],
         v: toCents(f[idx.presupuesto_vigente]), c: toCents(f[idx.compromiso]), d: toCents(f[idx.devengado]), g: toCents(f[idx.pagado])
