@@ -113,7 +113,7 @@ try {
   assert.deepEqual(interseccion, [], 'E1 y E2 no pueden coincidir en un programa (fixture normal)');
   assert.ok(claves('E2').size === 99 && !marcasE2.marcas.some((x) => x.id === 'E1'), 'el fixture normal no trae E1');
   report.exclusividadE1E2 = { e1: claves('E1').size, e2: claves('E2').size, interseccion: interseccion.length };
-  // El E2 con más partidas (9, EMAEE 2024) sirve para probar que el detalle usa todo el programa.
+  // El E2 con más filas (9, EMAEE 2024) sirve para probar que el detalle usa todo el programa.
   const e2Largo = [...programs].filter(([k]) => e2Keys.has(k)).sort((a, b) => b[1].n - a[1].n)[0];
   assert.equal(e2Largo[1].n, 9, 'programa E2 más grande');
   const rowsLargo = rows.filter((r) => progKey(r) === e2Largo[0]);
@@ -303,12 +303,29 @@ try {
     await leyenda.locator('summary').click();
     assert.equal(await text('#mk-legend-count'), 'Observaciones de ejecución en este recorte: 0');
     const body = await text('#mk-legend-body');
-    assert.match(body, /2026 no hay E1 ni E2/);
+    assert.match(body, /solo en cierres de diciembre/);
+    assert.match(body, /no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer/);
     assert.match(body, /cuenta filas, no programas/);
     assert.ok(!/anomal/i.test(body));
     await open(desktop, 'e2');
     await page.locator('#mk-legend summary').click();
     assert.match(await text('#mk-legend-count'), /^Observaciones de ejecución en este recorte: 107 filas \(39 programas\)$/);
+  });
+
+  await check('Leyenda: muestra los cortes fuera de diciembre de meta.json, sin depender de los filtros', async () => {
+    await page.route('**/data/meta.json', (route) => route.fulfill({
+      json: { ...meta, cortes: { ...meta.cortes, 'AC-2026': '2026-09-30', 'EMAEE-2024': '2024-03-31', 'EMAEE-2026': '2026-12-31' } },
+    }), { times: 1 });
+    await open(desktop, 'e2', { ejercicio: 2026 });
+    await page.locator('#mk-legend summary').click();
+    const cortes = async () => (await text('#mk-legend-body')).match(/(?:AC|EMAEE) · \d{4}: el corte del \d{2}\/\d{2}\/\d{4}/g);
+    const esperados = ['AC · 2026: el corte del 30/09/2026', 'EMAEE · 2024: el corte del 31/03/2024'];
+    assert.deepEqual((await cortes())?.sort(), esperados);
+    assert.doesNotMatch(await text('#mk-legend-body'), /30\/06\/2026/);
+    await page.locator('input[name="tipo"][value="EMAEE"]').check({ force: true });
+    await page.selectOption('#f-ejercicio', '2025');
+    assert.deepEqual((await cortes())?.sort(), esperados);
+    assert.equal(await text('#mk-legend-count'), 'Observaciones de ejecución en este recorte: 11 filas (5 programas)');
   });
 
   // 4. Componente: estructura, teclado, identidad de nodo, orden PD/E2.
@@ -359,10 +376,10 @@ try {
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');
     const e2Det = await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=E2] .det`);
-    assert.match(e2Det, /Programa completo: \d+ partidas de la jurisdicción .* Los montos de este cálculo no cambian con los filtros de Unidad ni de Partida\./);
+    assert.match(e2Det, /Programa completo: \d+ filas de la jurisdicción .* Los montos de este cálculo no cambian con los filtros de Unidad ni de Partida\./);
     assert.ok(e2Det.includes(`${CRIT}#e2`) || (await page.locator(`a[href="${CRIT}#e2"]`).count()) > 0);
-    // Con el filtro de Partida hay una fila por programa, pero el detalle cuenta todas las partidas del programa.
-    const n = Number(e2Det.match(/Programa completo: (\d+) partidas/)[1]);
+    // Con el filtro de Partida hay una fila por programa, pero el detalle cuenta todas las filas del programa.
+    const n = Number(e2Det.match(/Programa completo: (\d+) filas/)[1]);
     const real = rows.filter((r) => progKey(r) === progKey(rows.find((x) => key(x) === pd[0].clave))).length;
     assert.equal(n, real);
     assert.ok(n > 1);
@@ -560,7 +577,7 @@ try {
     assert.match(await text('#pg-info'), /de 107 /);
   });
 
-  await check('Programa de 9 partidas y filtros de Unidad/Partida conservan el cálculo completo', async () => {
+  await check('Programa de 9 filas y filtros de Unidad/Partida conservan el cálculo completo', async () => {
     const [clave, e] = e2Largo;
     const [tipo, ejercicio] = clave.split('|');
     const prog = e.r.programa;
@@ -573,15 +590,15 @@ try {
     };
     const todo = await bloque({});
     assert.equal(todo.filas, 9);
-    assert.match(todo.det, /Programa completo: 9 partidas de la jurisdicción /);
+    assert.match(todo.det, /Programa completo: 9 filas de la jurisdicción /);
     const calculo = (d) => d.match(/Cálculo: (.*?) Fuente:/)[1];
     for (const params of [{ partida: rowsLargo[0].partida_codigo }, { unidad: rowsLargo[0].unidad, partida: rowsLargo[0].partida_codigo }]) {
       const uno = await bloque(params);
       assert.ok(uno.filas >= 1 && uno.filas < 9, `filtro ${JSON.stringify(Object.keys(params))}: ${uno.filas} filas`);
-      assert.match(uno.det, /Programa completo: 9 partidas/);
+      assert.match(uno.det, /Programa completo: 9 filas/);
       assert.equal(calculo(uno.det), calculo(todo.det), 'el cálculo cambió con el filtro');
     }
-    report.casos.programa9 = { programa: prog, partidas: 9 };
+    report.casos.programa9 = { programa: prog, filas: 9 };
   });
 
   await check('tipos_activos parcial: solo casillas y chips de los tipos activos', async () => {

@@ -37,7 +37,7 @@ Para actualizar los datos: `ingest-official` → `export_web` → commit de `web
 2. Poner los ZIP oficiales en `data/raw/zips/` (el sitio dio 403 a requests automáticos; `download-official` existe pero solo se probó con mocks).
 3. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.cli ingest-official` → `data/processed/` (DuckDB, Parquet, CSV, `validacion.json`).
 4. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.export_web` y `python3 -m http.server -d web 8000`.
-5. Tests: `.venv/bin/python -m pytest -q` (25, sin red).
+5. Tests: `.venv/bin/python -m pytest -q` (27, sin red).
 
 Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
 Chequeo de la capa de marcas con fixtures, sin publicar observaciones: `npm ci --prefix tests/web && node tests/web/marcas.check.mjs` (mismo Chromium; reporte configurable con `MARCAS_REPORT`).

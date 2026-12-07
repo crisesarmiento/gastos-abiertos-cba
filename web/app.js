@@ -417,7 +417,7 @@
     var names = corr == null ? [] : [].concat(corr).map(function (s) { return String(s).split('::').pop(); });
     var fuente = names.length ? names.join('; ') : 'archivo de la corrida no informado';
     var alc = prog
-      ? '<p class="mk-alc">Programa completo: ' + nf0.format(MK.prog.get(progKey(r)).length) + ' partidas de la jurisdicción ' + esc(r.jc + ' · ' + r.jn) +
+      ? '<p class="mk-alc">Programa completo: ' + plural(MK.prog.get(progKey(r)).length, 'fila', 'filas') + ' de la jurisdicción ' + esc(r.jc + ' · ' + r.jn) +
         '. Los montos de este cálculo no cambian con los filtros de Unidad ni de Partida.</p>'
       : '<p class="mk-alc">Esta marca es de esta fila.</p>';
     return '<details class="mk" data-id="' + m.id + '" data-alcance="' + g.alcance.toLowerCase() + '"><summary>' +
@@ -441,17 +441,17 @@
   // Todo lo que puede fallar corre acá, antes de tocar la tabla: si falla, Detalle se pinta como siempre.
   function mkPlan(rows) {
     var sel = MK.activos.filter(function (id) { return !state.mkTipos || state.mkTipos.indexOf(id) >= 0; });
-    var marks = new Map(), keep = [], nF = 0, progs = new Set(), eF = 0, eProgs = new Set();
+    var marks = new Map(), keep = new Set(), nF = 0, progs = new Set(), eF = 0, eProgs = new Set();
     rows.forEach(function (r) {
       var ms = mkMarksOf(r);
       if (!ms.length) { return; }
       marks.set(r, ms.map(function (m) { return mkChip(m, r); }));
       var hit = ms.filter(function (m) { return sel.indexOf(m.id) >= 0; });
-      if (hit.length) { nF++; keep.push(r); hit.forEach(function (m) { if (MREG[m.id].alcance === 'Programa') progs.add(progKey(r)); }); }
+      if (hit.length) { nF++; keep.add(r); hit.forEach(function (m) { if (MREG[m.id].alcance === 'Programa') progs.add(progKey(r)); }); }
       var ej = ms.filter(function (m) { return m.id !== 'PD'; });
       if (ej.length) { eF++; eProgs.add(progKey(r)); }
     });
-    var filtered = state.mkOn ? rows.filter(function (r) { return keep.indexOf(r) >= 0; }) : rows;
+    var filtered = state.mkOn ? rows.filter(function (r) { return keep.has(r); }) : rows;
     return { rows: filtered, marks: marks, nF: nF, nP: progs.size, eF: eF, eP: eProgs.size };
   }
   function mkPlanSafe(rows) {
@@ -460,6 +460,15 @@
   }
 
   function plural(n, one, many) { return nf0.format(n) + ' ' + (n === 1 ? one : many); }
+  function mkNonDecember(corte) { return !!corte && corte.slice(5, 7) !== '12'; }
+  function mkLegendCutsHtml() {
+    // Se muestran todos los cortes fuera de diciembre, independientemente de los filtros.
+    return Object.keys(META.cortes).filter(function (k) { return mkNonDecember(META.cortes[k]); }).map(function (k) {
+      var p = k.split('-');
+      return '<p>' + esc(p[0] + ' · ' + p[1] + ': el corte del ' + fechaCorta(META.cortes[k])) +
+        ' no es de cierre. En ese corte no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer.</p>';
+    }).join('');
+  }
   function mkSync(plan) {
     var tab = state.tab === 'detalle';
     var st = $('mk-status'), fl = $('mk-filter'), lg = $('mk-legend'), ct = $('mk-count');
@@ -474,7 +483,7 @@
       }).join('');
       $('mk-legend-body').innerHTML = '<p>Una marca señala un hecho de los archivos de la fuente. No es una conclusión ni una acusación, y no cambia las filas, los montos, el orden ni la paginación.</p><ul>' +
         MK.activos.map(function (id) { return '<li><strong>' + MREG[id].alcance + ' · ' + esc(MREG[id].label) + ':</strong> ' + esc(MREG[id].criterio) + '</li>'; }).join('') + '</ul>' +
-        '<p>Las observaciones de programa (E1 y E2) se calculan solo en cierres de diciembre. El corte del 30/06/2026 no es de cierre: en 2026 no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer.</p>' +
+        '<p>Las observaciones de programa (E1 y E2) se calculan solo en cierres de diciembre.</p>' + mkLegendCutsHtml() +
         '<p>El filtro «Con marcas» cuenta filas, no programas.</p><p id="mk-legend-count"></p>';
       MK.uiBuilt = true;
     }
@@ -489,7 +498,8 @@
       (plan.eF ? plural(plan.eF, 'fila', 'filas') + ' (' + plural(plan.eP, 'programa', 'programas') + ')' : '0');
   }
   function mkEmptyHtml() {
-    var more = state.ejercicio === 2026 ? ' En 2026 las observaciones de ejecución se calculan solo en cierres de diciembre; «Pagado mayor que devengado» sí puede aparecer.' : '';
+    var more = mkNonDecember(META.cortes[state.tipo + '-' + state.ejercicio])
+      ? ' Las observaciones de ejecución se calculan solo en cierres de diciembre; «Pagado mayor que devengado» sí puede aparecer.' : '';
     return 'No hay filas con observaciones de ejecución en este recorte (' + esc(state.tipo) + ' · ' + state.ejercicio + '). Es un resultado sobre estos archivos, no una conclusión.' + more +
       '<br><button type="button" class="mk-clear">Quitar el filtro</button>';
   }
