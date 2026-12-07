@@ -14,3 +14,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .opencode/
+tests/web/node_modules/

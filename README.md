@@ -39,6 +39,11 @@ Para actualizar los datos: `ingest-official` → `export_web` → commit de `web
 4. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.export_web` y `python3 -m http.server -d web 8000`.
 5. Tests: `.venv/bin/python -m pytest -q` (25, sin red).
 
+Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
+El chequeo sirve `web/` solo en local y deja el reporte en `gastos-abiertos-cba/detalle-report.json` dentro del directorio temporal del sistema (`os.tmpdir()`, configurable con `DETALLE_REPORT`).
+
+En Detalle, «Ver todas las columnas» se conserva en el enlace con `todas=1` (se omite al apagarlo). Las dimensiones y los montos de la tabla son ordenables; «% del vigente» es informativo y no ordenable a propósito, sin botón ni flecha de orden.
+
 ## Estado de cada comando
 `inventory`, `ingest-official`: funcionan. `download-official`: implementado, solo con mocks (User-Agent identificable, sin mail; delay 10 s; para ante 403, exit 3). `crawl-api`: **no implementado** (v1 sin API).
 

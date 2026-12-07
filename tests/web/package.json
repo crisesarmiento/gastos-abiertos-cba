@@ -1,0 +1,7 @@
+{
+  "name": "gastos-abiertos-web-checks",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
