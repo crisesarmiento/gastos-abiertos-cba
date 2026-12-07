@@ -1,0 +1,631 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+// Chequeo de la capa de marcas (#14). Los marcas.json de prueba se inyectan con page.route:
+// nunca se escriben en web/data. E2 se recalcula acá desde gastos.json (no es el cálculo de producción).
+const web = fileURLToPath(new URL('../../web/', import.meta.url));
+const reportPath = process.env.MARCAS_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'marcas-report.json');
+const report = { casos: {}, fallos: [], redBloqueada: [] };
+const clean = (s) => s.replace(/\s+/g, ' ').trim();
+const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo].join('|');
+const progKey = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.programa].join('|');
+const pesos = (c) => `$ ${new Intl.NumberFormat('es-AR').format(c / 100n)}`;
+const CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
+const ISSUES = 'https://github.com/crisesarmiento/gastos-abiertos-cba/issues';
+const MSG_FALLO = 'Las marcas no se pudieron calcular. Los datos y la búsqueda no cambian.';
+const EXPECTED_E2 = { 'AC-2024': 136, 'AC-2025': 107, 'EMAEE-2024': 19, 'EMAEE-2025': 11 };
+
+async function startServer() {
+  const proc = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1', '--directory', web],
+    { stdio: ['ignore', 'pipe', 'pipe'] });
+  let timer;
+  try {
+    const origin = await new Promise((resolve, reject) => {
+      let output = '';
+      timer = setTimeout(() => reject(new Error(`El servidor local no respondió\n${output}`)), 5000);
+      proc.stdout.on('data', (data) => {
+        output += data;
+        const port = output.match(/port (\d+)/)?.[1];
+        if (port) resolve(`http://127.0.0.1:${port}`);
+      });
+      proc.stderr.on('data', (data) => { output += data; });
+      proc.once('error', reject);
+      proc.once('exit', (code) => reject(new Error(`Servidor local: ${code}\n${output}`)));
+    });
+    return { proc, origin };
+  } catch (error) {
+    proc.kill();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function check(name, fn) {
+  try {
+    await fn();
+    console.log(`OK  ${name}`);
+  } catch (error) {
+    report.fallos.push({ caso: name, error: error.message });
+    console.error(`FALLO  ${name}: ${error.message}`);
+  }
+}
+
+// ---- Fixtures (E2 recalculado en BigInt desde gastos.json; PD solo para las filas reales 754 y 773) ----
+function buildFixtures(rows) {
+  const programs = new Map();
+  for (const r of rows) {
+    if (r.fecha_corte.slice(5, 7) !== '12') continue;
+    const k = progKey(r);
+    const e = programs.get(k) ?? { v: 0n, d: 0n, n: 0, r };
+    e.v += BigInt(r.presupuesto_vigente ?? 0); e.d += BigInt(r.devengado ?? 0); e.n++;
+    programs.set(k, e);
+  }
+  const e2 = [];
+  const counts = {};
+  for (const [k, e] of programs) {
+    if (!(e.v > 0n && e.d * 100n < e.v * 50n)) continue;
+    const pct = e.d * 1000n / e.v; // truncado a 1 decimal, solo para el texto del fixture
+    e2.push({
+      id: 'E2', alcance: 'programa', clave: k,
+      calculo: `Devengado ${pesos(e.d)} de ${pesos(e.v)} vigente: ${pct / 10n},${pct % 10n} % (menos del 50 %).`,
+    });
+    const c = `${e.r.tipo}-${e.r.ejercicio}`;
+    counts[c] = (counts[c] ?? { programas: 0, filas: 0 });
+    counts[c].programas++; counts[c].filas += e.n;
+  }
+  const pd = rows
+    .filter((r) => r.tipo === 'AC' && r.ejercicio === 2025 && r.partida_codigo === '11'
+      && (r.programa.startsWith('754 - ') || r.programa.startsWith('773 - ')))
+    .map((r) => ({ id: 'PD', alcance: 'fila', clave: key(r), calculo: `Pagado ${pesos(BigInt(r.pagado))} y devengado ${pesos(BigInt(r.devengado))}.` }));
+  return { e2, pd, counts, programs };
+}
+
+let server, browser;
+try {
+  await mkdir(dirname(reportPath), { recursive: true });
+  const data = JSON.parse(await readFile(`${web}data/gastos.json`, 'utf8'));
+  const meta = JSON.parse(await readFile(`${web}data/meta.json`, 'utf8'));
+  const rows = data.filas.map((f) => Object.fromEntries(data.columnas.map((c, i) => [c, f[i]])));
+  const { e2, pd, counts, programs } = buildFixtures(rows);
+  report.recalculoE2 = counts;
+  const totalE2 = Object.values(counts).reduce((a, c) => a + c.filas, 0);
+  assert.equal(totalE2, 273, `El recálculo de E2 dio ${totalE2} filas, no 273`);
+  for (const [c, n] of Object.entries(EXPECTED_E2)) assert.equal(counts[c].filas, n, `E2 ${c}`);
+  assert.equal(pd.length, 2, 'Faltan las filas PD reales (AC 2025, programas 754 y 773, partida 11)');
+  const e2Keys = new Set(e2.map((m) => m.clave));
+  assert.ok(pd.every((m) => e2Keys.has(progKey(rows.find((r) => key(r) === m.clave)))), 'PD 754/773 deberían caer en programas E2');
+
+  const marcasE2 = { version: 1, tipos_activos: ['E1', 'E2', 'PD'], marcas: [...pd, ...e2] };
+  // Tres marcas sobre la fila 754: PD + E1 (sin vigente) + E2. Solo para ver el diseño; el dato real no las mezcla.
+  const row754 = rows.find((r) => key(r) === pd[0].clave);
+  const marcasTres = {
+    ...marcasE2,
+    marcas: [{ id: 'E1', alcance: 'programa', clave: progKey(row754), sin_vigente: true, calculo: 'Fixture de tres marcas.' }, ...marcasE2.marcas],
+  };
+  const claves = (id) => new Set(marcasE2.marcas.filter((x) => x.id === id).map((x) => x.clave));
+  const interseccion = [...claves('E1')].filter((k) => claves('E2').has(k));
+  assert.deepEqual(interseccion, [], 'E1 y E2 no pueden coincidir en un programa (fixture normal)');
+  assert.ok(claves('E2').size === 99 && !marcasE2.marcas.some((x) => x.id === 'E1'), 'el fixture normal no trae E1');
+  report.exclusividadE1E2 = { e1: claves('E1').size, e2: claves('E2').size, interseccion: interseccion.length };
+  // El E2 con más partidas (9, EMAEE 2024) sirve para probar que el detalle usa todo el programa.
+  const e2Largo = [...programs].filter(([k]) => e2Keys.has(k)).sort((a, b) => b[1].n - a[1].n)[0];
+  assert.equal(e2Largo[1].n, 9, 'programa E2 más grande');
+  const rowsLargo = rows.filter((r) => progKey(r) === e2Largo[0]);
+  const marcasParcial = { version: 1, tipos_activos: ['E2'], marcas: marcasE2.marcas }; // PD presente pero inactivo
+  const row2026 = rows.find((r) => r.tipo === 'AC' && r.ejercicio === 2026);
+  const marcasPd2026 = { version: 1, tipos_activos: ['PD'], marcas: [{ id: 'PD', alcance: 'fila', clave: key(row2026), calculo: 'Fixture sintético de PD en 2026.' }] };
+  const marcasE1Vacio = { version: 1, tipos_activos: ['E1'], marcas: [] };
+
+  let mode = 'prod';
+  const marcasBody = {
+    prod: { version: 1, tipos_activos: [], marcas: [] },
+    e2: marcasE2, tres: marcasTres, parcial: marcasParcial, pd2026: marcasPd2026, e1vacio: marcasE1Vacio, version2: { version: 2, tipos_activos: [], marcas: [] },
+  };
+  server = await startServer();
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+  report.chromium = browser.version();
+  const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block' });
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== server.origin) {
+      report.redBloqueada.push(url.origin);
+      return route.abort();
+    }
+    if (url.pathname === '/data/marcas.json') {
+      if (mode === '404') return route.fulfill({ status: 404, body: 'no existe' });
+      if (mode === 'invalid') return route.fulfill({ status: 200, contentType: 'application/json', body: '{no es json' });
+      if (mode === 'real') return route.continue();
+      return route.fulfill({ json: marcasBody[mode] });
+    }
+    return route.continue();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(4000);
+  page.on('pageerror', (error) => report.fallos.push({ caso: 'JavaScript', error: error.message }));
+  const desktop = [1440, 900], mobile = [390, 844];
+  const text = async (sel) => clean(await page.locator(sel).first().innerText());
+  async function open(size, m, params = {}) {
+    mode = m;
+    await page.goto('about:blank');
+    await page.setViewportSize({ width: size[0], height: size[1] });
+    const hash = new URLSearchParams({ vista: 'detalle', tipo: 'AC', ejercicio: 2025, metrica: 'devengado', ...params });
+    await page.goto(`${server.origin}/#${hash}`);
+    await page.locator('#pg-info:text-matches("^Filas ")').waitFor({ state: 'attached' });
+    await page.waitForLoadState('networkidle');
+  }
+  async function walk(selectorExtra = '') {
+    // Recorre todas las páginas (100 por página) y junta claves de fila y marcas por fila.
+    await page.selectOption('#page-size', '100');
+    const out = { keys: [], marks: [], info: [] };
+    for (;;) {
+      out.info.push(await text('#pg-info'));
+      const got = await page.evaluate((extra) => {
+        const keys = [...document.querySelectorAll('#detail-table tbody tr[data-row-key]')].map((tr) => tr.dataset.rowKey);
+        const marks = [...document.querySelectorAll(`#detail-table tbody tr.marks-row${extra}`)].map((tr) => [
+          tr.previousElementSibling.dataset.rowKey, [...tr.querySelectorAll('.mk')].map((d) => d.dataset.id)]);
+        return { keys, marks };
+      }, selectorExtra);
+      out.keys.push(...got.keys); out.marks.push(...got.marks);
+      if (await page.locator('#pg-next').isDisabled()) break;
+      await page.click('#pg-next');
+    }
+    return out;
+  }
+  const firstLast = async () => { // primera y última página con 25 filas, solo claves
+    const res = [await page.locator('#detail-table tbody tr[data-row-key]').evaluateAll((e) => e.map((x) => x.dataset.rowKey)), await text('#pg-info')];
+    while (!(await page.locator('#pg-next').isDisabled())) await page.click('#pg-next');
+    res.push(await page.locator('#detail-table tbody tr[data-row-key]').evaluateAll((e) => e.map((x) => x.dataset.rowKey)), await text('#pg-info'));
+    return res;
+  };
+  const rgb = (s) => s.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const contrast = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+  // 1. Producción: tipos_activos vacío => la página queda como hoy.
+  await check('Producción (tipos_activos vacío): sin filtro, leyenda ni chips', async () => {
+    await open(desktop, 'prod');
+    assert.equal(await page.locator('.mk').count(), 0);
+    for (const sel of ['#mk-filter', '#mk-legend', '#mk-status', '#mk-count']) assert.equal(await page.locator(sel).isVisible(), false, sel);
+    assert.equal(await page.locator('#detail-table tr.marks-row').count(), 0);
+    assert.equal(await page.locator('.marks-slot:not(:empty)').count(), 0);
+    assert.ok(!/observaciones/i.test(await page.evaluate(() => document.body.textContent)));
+  });
+
+  // 2. Aislamiento: mismas filas, orden y paginación en todos los modos.
+  await check('Aislamiento: off, error, 404, JSON inválido, versión 2, vacío y activo con filtro apagado', async () => {
+    const result = {};
+    for (const [tipo, ejercicio] of [['AC', 2025], ['EMAEE', 2025]]) {
+      let base;
+      for (const [label, m, hash] of [
+        ['off', 'e2', { marcas: 'off' }], ['error', 'e2', { marcas: 'error' }], ['404', '404', {}], ['invalido', 'invalid', {}],
+        ['version2', 'version2', {}], ['vacio', 'prod', {}], ['activo-filtro-apagado', 'e2', {}],
+      ]) {
+        await open(desktop, m, { tipo, ejercicio, ...hash });
+        const got = await firstLast();
+        base ??= got;
+        assert.deepEqual(got, base, `${tipo} ${ejercicio}: ${label} cambia filas, orden o paginación`);
+        const line = await page.locator('#mk-status').isVisible();
+        const wantsLine = ['error', '404', 'invalido', 'version2'].includes(label);
+        assert.equal(line, wantsLine, `${label}: línea neutra`);
+        if (wantsLine) assert.equal(await text('#mk-status'), MSG_FALLO);
+        if (label !== 'activo-filtro-apagado') assert.equal(await page.locator('.mk').count(), 0, `${label}: sin chips`);
+        else {
+          assert.equal(await page.locator('#mk-filter').isVisible(), true);
+          assert.equal(await page.locator('#mk-on').isChecked(), false);
+        }
+        if (label !== 'activo-filtro-apagado') assert.equal(await page.locator('#mk-filter').isVisible(), false);
+        assert.ok(!/#.*marcas=1/.test(await page.evaluate(() => location.hash)) , 'hash con filtro apagado');
+      }
+      result[`${tipo}-${ejercicio}`] = { primera: base[0].length, ultima: base[2].length, info: [base[1], base[3]] };
+    }
+    report.casos.aislamiento = result;
+  });
+
+  // 3. 273 filas E2 en cuatro vistas y 107 con filtro.
+  await check('E2: 136 + 107 + 19 + 11 = 273 filas en las cuatro vistas', async () => {
+    const medido = {};
+    let total = 0;
+    for (const [tipo, ejercicio] of [['AC', 2024], ['AC', 2025], ['EMAEE', 2024], ['EMAEE', 2025]]) {
+      await open(desktop, 'e2', { tipo, ejercicio });
+      const w = await walk();
+      const e2Rows = w.marks.filter(([, ids]) => ids.includes('E2')).length;
+      const esperado = EXPECTED_E2[`${tipo}-${ejercicio}`];
+      assert.equal(e2Rows, esperado, `${tipo} ${ejercicio}`);
+      const porClave = new Set(rows.filter((r) => r.tipo === tipo && r.ejercicio === ejercicio && e2Keys.has(progKey(r))).map(key));
+      assert.deepEqual(new Set(w.marks.filter(([, ids]) => ids.includes('E2')).map(([k]) => k)), porClave);
+      assert.equal(w.keys.length, rows.filter((r) => r.tipo === tipo && r.ejercicio === ejercicio).length, 'filas recorridas');
+      medido[`${tipo}-${ejercicio}`] = { filasE2: e2Rows, filasTabla: w.keys.length };
+      total += e2Rows;
+    }
+    assert.equal(total, 273);
+    report.casos.e2 = { ...medido, total };
+  });
+
+  await check('Filtro «Con marcas»: afuera de #filters-box, apagado, tres casillas, cuenta filas (AC 2025 = 107)', async () => {
+    await open(desktop, 'e2');
+    const toggle = page.getByRole('checkbox', { name: 'Con marcas' });
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await page.locator('#filters-box #mk-filter, #filters-box #mk-on').count(), 0);
+    assert.equal(await page.locator('#panel-detalle .panel-head #mk-filter').count(), 1);
+    const apagado = await text('#pg-info');
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('marcas='));
+    assert.equal(await page.locator('#mk-tipos').isVisible(), false);
+    await toggle.check();
+    const boxes = page.locator('#mk-tipos input');
+    assert.equal(await boxes.count(), 3);
+    assert.deepEqual(await boxes.evaluateAll((e) => e.map((x) => x.checked)), [true, true, true]);
+    assert.match(await text('#pg-info'), /de 107 · página 1 de 5$/);
+    assert.match(await text('#mk-count'), /^107 filas con observaciones \(39 programas\)/);
+    assert.match(await text('#mk-count'), /El filtro cuenta filas/);
+    assert.ok((await page.evaluate(() => location.hash)).includes('marcas=1'));
+    // Sin ranking: el orden sigue siendo el de la tabla (devengado, mayor a menor) y las sub-filas no cuentan.
+    assert.equal(await page.locator('#detail-table tbody tr[data-row-key]').count(), 25);
+    assert.ok(!/ranking|top/i.test(await text('#panel-detalle .panel-head')));
+    // Subconjunto de tipos: solo PD => 2 filas
+    await page.locator('#mk-tipos input[data-mk-tipo="E2"]').uncheck();
+    await page.locator('#mk-tipos input[data-mk-tipo="E1"]').uncheck();
+    assert.match(await text('#pg-info'), /Filas 1–2 de 2/);
+    await page.locator('#mk-tipos input[data-mk-tipo="E2"]').check();
+    await page.locator('#mk-tipos input[data-mk-tipo="E1"]').check();
+    await toggle.uncheck();
+    assert.equal(await text('#pg-info'), apagado);
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('marcas='));
+    // Recargar con marcas=1 conserva el filtro
+    await open(desktop, 'e2', { marcas: '1' });
+    assert.match(await text('#pg-info'), /de 107 /);
+    report.casos.filtro = { filas: 107, programas: 39 };
+  });
+
+  await check('Estado vacío del filtro (2026) y «Quitar el filtro» devuelve el foco', async () => {
+    await open(desktop, 'e2', { ejercicio: 2026, marcas: '1' });
+    const empty = await text('#detail-table .empty');
+    assert.match(empty, /^No hay filas con observaciones de ejecución en este recorte \(AC · 2026\)\. Es un resultado sobre estos archivos, no una conclusión\./);
+    assert.match(empty, /solo en cierres de diciembre/);
+    assert.ok(!/anomal/i.test(empty));
+    const btn = page.locator('#detail-table .mk-clear');
+    assert.ok((await btn.boundingBox()).height >= 44);
+    await btn.click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'mk-on');
+    assert.equal(await page.getByRole('checkbox', { name: 'Con marcas' }).isChecked(), false);
+    assert.ok((await page.locator('#detail-table tbody tr[data-row-key]').count()) > 0);
+  });
+
+  await check('Leyenda: existe, y en 2026 dice «Observaciones de ejecución en este recorte: 0»', async () => {
+    await open(desktop, 'e2', { ejercicio: 2026 });
+    const leyenda = page.locator('#mk-legend');
+    assert.equal(await text('#mk-legend summary'), '¿Qué significan las marcas?');
+    await leyenda.locator('summary').click();
+    assert.equal(await text('#mk-legend-count'), 'Observaciones de ejecución en este recorte: 0');
+    const body = await text('#mk-legend-body');
+    assert.match(body, /2026 no hay E1 ni E2/);
+    assert.match(body, /cuenta filas, no programas/);
+    assert.ok(!/anomal/i.test(body));
+    await open(desktop, 'e2');
+    await page.locator('#mk-legend summary').click();
+    assert.match(await text('#mk-legend-count'), /^Observaciones de ejecución en este recorte: 107 filas \(39 programas\)$/);
+  });
+
+  // 4. Componente: estructura, teclado, identidad de nodo, orden PD/E2.
+  await check('Chip: <details> nativo, prefijo sr-only, teclado, foco y nodo estable; PD y E2 conviven en ese orden', async () => {
+    await open(desktop, 'e2', { programa: pd[0].clave.split('|')[4], partida: '11' });
+    const fila = page.locator(`#detail-table tr[data-row-key="${pd[0].clave}"]`);
+    const sub = page.locator(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row`);
+    assert.deepEqual(await sub.locator('.mk').evaluateAll((e) => e.map((x) => x.dataset.id)), ['PD', 'E2']);
+    assert.equal(await sub.locator('details.mk > summary > .sr-only').first().evaluate((e) => e.textContent), 'Marca: ');
+    assert.ok(!(await sub.locator('details.mk summary').first().evaluate((s) => s.title || s.closest('.mk').title)), 'sin tooltip');
+    assert.match(await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=PD] summary`), /^Marca: ⓘ Fila · Pagado mayor que devengado$/);
+    assert.match(clean(await sub.locator('.mk[data-id=E2] summary').innerText()), /Programa · Devengó menos del 50 % del vigente/);
+    const pdSummary = sub.locator('.mk[data-id=PD] summary');
+    const e2Summary = sub.locator('.mk[data-id=E2] summary');
+    await pdSummary.focus();
+    await page.evaluate(() => { window.__tabla = document.querySelector('#detail-table tbody'); window.__row = document.querySelector('#detail-table tr.marks-row'); window.__sum = document.activeElement; });
+    await page.keyboard.press('Enter');
+    assert.equal(await pdSummary.evaluate((s) => s.parentElement.open), true);
+    assert.equal(await page.evaluate(() => document.activeElement === window.__sum), true, 'el foco queda en el summary');
+    await page.keyboard.press('Space');
+    assert.equal(await pdSummary.evaluate((s) => s.parentElement.open), false);
+    await page.keyboard.press('Enter');
+    const det = sub.locator('.mk[data-id=PD] .det');
+    const detText = await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=PD] .det`);
+    assert.match(detText, /Criterio:.*Cálculo: Pagado .*Fuente: [^:]/);
+    assert.ok(!/Fuente: Fuente:/.test(detText), 'Fuente repetida');
+    assert.ok(detText.includes('Esto es una anomalía en los datos, no una acusación.'));
+    assert.ok(detText.includes('¿Algo no coincide? Avisá en Issues'));
+    assert.equal(await det.locator('a[href="' + `${CRIT}#pagado-mayor-que-devengado` + '"]').count(), 1);
+    assert.equal(await det.locator(`a[href="${ISSUES}"]`).count(), 1);
+    assert.equal(await det.locator('.nota').count(), 1);
+    const corr = [].concat(meta.corridas?.['AC-2025'] ?? []).map((s) => s.split('::').pop());
+    assert.ok(corr.length > 0, 'meta.json debe traer corridas[AC-2025]');
+    assert.ok(detText.includes(`Fuente: ${corr.join('; ')} · Portal de Transparencia`), 'Fuente desde corrida_id');
+    assert.ok(corr.every((n) => /\.xlsx$/i.test(n)), 'nombre de xlsx');
+    assert.equal(await det.locator(`a[href="${meta.fuente}"]`).count(), 1);
+    // Nada se re-renderizó: mismos nodos de tabla, sub-fila y summary.
+    assert.equal(await page.evaluate(() => window.__tabla === document.querySelector('#detail-table tbody')
+      && window.__row === document.querySelector('#detail-table tr.marks-row') && window.__sum.isConnected
+      && window.__sum === document.querySelector('#detail-table tr.marks-row .mk summary')), true, 'identidad de nodos');
+    await page.keyboard.press('Space');
+    // Tab: chip PD → chip E2 → siguiente fila (sin trampa).
+    await page.keyboard.press('Tab');
+    assert.equal(await e2Summary.evaluate((s) => s === document.activeElement), true, 'Tab llega al chip E2');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => !document.activeElement.closest('.mk')), true, 'Tab sale del último chip');
+    // Programa: texto de alcance y montos fijos ante filtros de Unidad/Partida (filtro partida=11 activo).
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    const e2Det = await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=E2] .det`);
+    assert.match(e2Det, /Programa completo: \d+ partidas de la jurisdicción .* Los montos de este cálculo no cambian con los filtros de Unidad ni de Partida\./);
+    assert.ok(e2Det.includes(`${CRIT}#e2`) || (await page.locator(`a[href="${CRIT}#e2"]`).count()) > 0);
+    // Con el filtro de Partida hay una fila por programa, pero el detalle cuenta todas las partidas del programa.
+    const n = Number(e2Det.match(/Programa completo: (\d+) partidas/)[1]);
+    const real = rows.filter((r) => progKey(r) === progKey(rows.find((x) => key(x) === pd[0].clave))).length;
+    assert.equal(n, real);
+    assert.ok(n > 1);
+    // No tiñe la fila ni cambia los montos
+    const celdas = await fila.locator('td').evaluateAll((e) => e.map((x) => x.innerText));
+    assert.ok(celdas.length >= 6);
+  });
+
+  await check('Tres marcas: +1 marca más con aria-expanded/aria-controls, sin re-render', async () => {
+    await open(desktop, 'tres', { programa: row754.programa, partida: '11' });
+    const sub = page.locator(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row`);
+    assert.deepEqual(await sub.locator('.mk').evaluateAll((e) => e.map((x) => x.dataset.id)), ['PD', 'E1', 'E2']);
+    const more = sub.locator('.mk-more');
+    assert.equal(await more.innerText(), '+1 marca más');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    const target = await more.getAttribute('aria-controls');
+    assert.equal(await page.locator(`#${target}`).isHidden(), true);
+    assert.equal(await sub.locator('.mk:visible').count(), 2);
+    await page.evaluate(() => { window.__row = document.querySelector('#detail-table tr.marks-row'); });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await more.getAttribute('aria-expanded'), 'true');
+    assert.equal(await sub.locator('.mk:visible').count(), 3);
+    assert.equal(await page.evaluate(() => window.__row === document.querySelector('#detail-table tr.marks-row')), true);
+    assert.ok((await more.boundingBox()).height >= 36);
+    assert.match(await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=E1] summary`), /Programa · Devengado sin crédito vigente/);
+  });
+
+  await check('Neutralidad, contraste, tamaños y texto completo (desktop)', async () => {
+    await open(desktop, 'e2', { marcas: '1' });
+    const info = await page.evaluate(() => {
+      const chips = [...document.querySelectorAll('#detail-table .mk')];
+      return chips.slice(0, 60).map((d) => {
+        const s = d.querySelector('summary'), cs = getComputedStyle(s), r = s.getBoundingClientRect();
+        return {
+          id: d.dataset.id, label: s.textContent, font: parseFloat(cs.fontSize), h: r.height, overflow: cs.textOverflow,
+          fits: s.scrollWidth <= s.clientWidth + 1, color: cs.color, bg: cs.backgroundColor, border: cs.borderTopColor,
+          bw: parseFloat(cs.borderTopWidth), host: getComputedStyle(d.closest('td')).backgroundColor,
+        };
+      });
+    });
+    assert.ok(info.length > 0);
+    for (const c of info) {
+      assert.doesNotMatch(c.label, /alerta|irregular|sospech|error|fraude|sobreejecuci|subejecuci|anomal/i);
+      assert.doesNotMatch(c.label, /[⚠\p{Extended_Pictographic}]/u);
+      assert.doesNotMatch(c.label, /[▲▼▶◀△▽!]/);
+      assert.ok(c.font >= 14, `fuente ${c.font}`);
+      assert.ok(c.h >= 36, `alto ${c.h}`);
+      assert.notEqual(c.overflow, 'ellipsis');
+      assert.ok(c.fits, 'texto del chip recortado');
+      assert.ok(contrast(c.color, c.bg) >= 4.5, 'contraste del texto');
+      assert.ok(contrast(c.border, c.host) >= 3, 'contraste del borde');
+      const [r, g, b] = rgb(c.border);
+      assert.ok(!(r > 140 && g < 100 && b < 100), `borde rojizo ${c.border}`);
+      const [r2, g2, b2] = rgb(c.bg);
+      assert.ok(!(r2 > 200 && g2 < 140 && b2 < 140), 'fondo rojizo');
+    }
+    // «anomalía» solo dentro de .det .nota
+    const fuera = await page.evaluate(() => {
+      const c = document.body.cloneNode(true);
+      c.querySelectorAll('.det .nota').forEach((n) => n.remove());
+      c.querySelectorAll('script').forEach((n) => n.remove());
+      return c.textContent;
+    });
+    assert.ok(!/anomal/i.test(fuera), 'anomalía fuera de .det .nota');
+    assert.ok((await page.locator('.det .nota').count()) > 0);
+    const detCont = await page.evaluate(() => [...document.querySelectorAll('.det')].every((d) => getComputedStyle(d).fontSize && parseFloat(getComputedStyle(d).fontSize) >= 14));
+    assert.ok(detCont);
+    // Leyenda y filtro: texto de ≥ 14 px
+    assert.ok(await page.evaluate(() => ['#mk-legend summary', '#mk-count', '#mk-filter label'].every((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) >= 14)));
+    report.casos.neutralidad = { chipsMedidos: info.length, minFuente: Math.min(...info.map((c) => c.font)), minAlto: Math.min(...info.map((c) => c.h)) };
+  });
+
+  await check('Sub-fila sticky con «Ver todas» y scrollLeft = 271; paginador sin sub-filas', async () => {
+    await open(desktop, 'e2', { todas: '1', marcas: '1' });
+    assert.match(await text('#pg-info'), /^Filas 1–25 de 107/);
+    assert.equal(await page.locator('#detail-table tbody tr[data-row-key]').count(), 25);
+    assert.ok((await page.locator('#detail-table tr.marks-row').count()) >= 25);
+    const m = await page.evaluate(() => {
+      const sc = document.querySelector('#detail-scroll');
+      const antes = document.querySelector('#detail-table .marks-wrap').getBoundingClientRect().left;
+      sc.scrollLeft = 271;
+      const wrap = document.querySelector('#detail-table .marks-wrap').getBoundingClientRect();
+      const box = sc.getBoundingClientRect();
+      return { antes, left: wrap.left, edge: box.left + sc.clientLeft, right: wrap.right, boxRight: box.right - (sc.offsetWidth - sc.clientWidth - sc.clientLeft), scrollLeft: sc.scrollLeft, max: sc.scrollWidth - sc.clientWidth };
+    });
+    assert.equal(m.scrollLeft, 271);
+    assert.ok(Math.abs(m.left - m.edge) <= 2, `borde izquierdo ${JSON.stringify(m)}`);
+    assert.ok(m.right <= m.boxRight + 2, 'el chip se sale por la derecha');
+    report.casos.sticky = m;
+  });
+
+  await check('Tamaños de página 25/50/100 con detalle abierto', async () => {
+    await open(desktop, 'e2', { marcas: '1' });
+    for (const n of ['25', '50', '100']) {
+      await page.selectOption('#page-size', n);
+      await page.locator('#detail-table .mk summary').first().click();
+      assert.equal(await page.locator('#detail-table tbody tr[data-row-key]').count(), Number(n));
+      assert.match(await text('#pg-info'), new RegExp(`^Filas 1–${n} de`));
+    }
+  });
+
+  await check('Mobile 390×844: chip dentro de .marks-slot, sin overflow, 44 px', async () => {
+    for (const size of [mobile, [320, 700]]) {
+      await open(size, 'e2', { programa: row754.programa });
+      const m = await page.evaluate(() => {
+        const chips = [...document.querySelectorAll('#detail-cards .mk')];
+        return {
+          n: chips.length, enSlot: chips.every((c) => c.closest('li.card')?.querySelector('.marks-slot')?.contains(c)),
+          enLista: !!document.querySelector('#detail-cards .marks-slot .mk'),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          alto: Math.min(...chips.map((c) => c.querySelector('summary').getBoundingClientRect().height)),
+          font: Math.min(...chips.map((c) => parseFloat(getComputedStyle(c.querySelector('summary')).fontSize))),
+          tablaVisible: !!document.querySelector('#detail-table').getClientRects().length,
+          finalDeTarjeta: [...document.querySelectorAll('#detail-cards li.card')].every((c) => c.lastElementChild.classList.contains('marks-slot')),
+        };
+      });
+      assert.ok(m.n > 0 && m.enSlot && m.enLista && m.finalDeTarjeta);
+      assert.ok(m.overflow <= 0, `overflow ${m.overflow}`);
+      assert.ok(m.alto >= 44, `alto ${m.alto}`);
+      assert.ok(m.font >= 14);
+      assert.equal(m.tablaVisible, false);
+      assert.equal(await page.locator('#detail-cards tr.marks-row').count(), 0);
+      report.casos[`mobile-${size[0]}`] = m;
+    }
+    // Tres marcas en mobile: botón de ≥ 44 px
+    await open(mobile, 'tres', { programa: row754.programa, partida: '11' });
+    const more = page.locator('#detail-cards .mk-more');
+    assert.ok((await more.first().boundingBox()).height >= 44);
+  });
+
+  await check('Sin portada: en / (scrollY = 0) no hay .mk ni texto de observaciones, aun con el módulo activo', async () => {
+    mode = 'e2';
+    await page.goto('about:blank');
+    await page.setViewportSize({ width: desktop[0], height: desktop[1] });
+    await page.goto(`${server.origin}/`);
+    await page.locator('#kpis .kpi').first().waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    const estado = () => page.evaluate(() => ({
+      mk: document.querySelectorAll('.mk').length, filas: document.querySelectorAll('tr.marks-row').length,
+      texto: /observaciones|Pagado mayor|Devengó menos|Qué significan|anomal/i.test(document.body.textContent),
+    }));
+    assert.deepEqual(await estado(), { mk: 0, filas: 0, texto: false });
+    await page.click('#tab-detalle');
+    await page.locator('#mk-on').check();
+    assert.ok((await page.locator('.mk').count()) > 0, 'en Detalle sí aparecen');
+    assert.equal(await page.locator('#mk-legend').isVisible(), true);
+    await page.click('#tab-anual');
+    assert.deepEqual(await estado(), { mk: 0, filas: 0, texto: false });
+  });
+
+  await check('forced-colors y prefers-reduced-motion', async () => {
+    await open(desktop, 'e2', { marcas: '1' });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    const bw = await page.locator('#detail-table .mk summary').first().evaluate((s) => { const c = getComputedStyle(s); return [c.borderTopWidth, c.borderTopStyle]; });
+    assert.deepEqual(bw, ['1px', 'solid']);
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' });
+    await page.locator('#detail-table .mk summary').first().click();
+    assert.equal(await page.locator('#detail-table .mk[open] .det').first().evaluate((d) => getComputedStyle(d).animationName), 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.notEqual(await page.locator('#detail-table .mk[open] .det').first().evaluate((d) => getComputedStyle(d).animationName), 'none');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  await check('Zoom 200 % (viewport 720 px de ancho CSS) sin overflow horizontal en tarjetas', async () => {
+    await open([720, 450], 'e2', { programa: row754.programa });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok((await page.locator('#detail-cards .mk').count()) > 0);
+  });
+
+
+  await check('marcas_tipos vacío sobrevive a la recarga', async () => {
+    await open(desktop, 'e2', { marcas: '1' });
+    for (const id of ['E1', 'E2', 'PD']) await page.locator(`#mk-tipos input[data-mk-tipo="${id}"]`).uncheck();
+    assert.ok((await page.evaluate(() => location.hash)).includes('marcas_tipos=&') || (await page.evaluate(() => location.hash)).endsWith('marcas_tipos='));
+    assert.match(await text('#pg-info'), /Filas 0–0 de 0/);
+    await page.reload();
+    await page.locator('#pg-info:text-matches("^Filas ")').waitFor({ state: 'attached' });
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.checked)), [false, false, false]);
+    assert.match(await text('#pg-info'), /Filas 0–0 de 0/);
+    assert.equal(await page.locator('#detail-table .mk-clear').count(), 1);
+  });
+
+  await check('Cambio AC↔EMAEE con el filtro encendido', async () => {
+    await open(desktop, 'e2', { marcas: '1' });
+    assert.match(await text('#pg-info'), /de 107 /);
+    await page.locator('input[name="tipo"][value="EMAEE"]').check({ force: true });
+    assert.match(await text('#pg-info'), /de 11 · página 1 de 1$/);
+    assert.match(await text('#mk-count'), /^11 filas con observaciones \(5 programas\)/);
+    assert.ok((await page.evaluate(() => location.hash)).includes('marcas=1'));
+    assert.equal(await page.locator('#detail-table tbody tr[data-row-key]').evaluateAll((e) => e.every((x) => x.dataset.rowKey.startsWith('EMAEE|2025|'))), true);
+    await page.locator('input[name="tipo"][value="AC"]').check({ force: true });
+    assert.match(await text('#pg-info'), /de 107 /);
+  });
+
+  await check('Programa de 9 partidas y filtros de Unidad/Partida conservan el cálculo completo', async () => {
+    const [clave, e] = e2Largo;
+    const [tipo, ejercicio] = clave.split('|');
+    const prog = e.r.programa;
+    const bloque = async (params) => {
+      await open(desktop, 'e2', { tipo, ejercicio, programa: prog, ...params });
+      const sub = page.locator('#detail-table tr.marks-row').first();
+      await sub.locator('.mk[data-id=E2] summary').click();
+      const det = clean(await sub.locator('.mk[data-id=E2] .det').innerText());
+      return { det, filas: await page.locator('#detail-table tbody tr[data-row-key]').count() };
+    };
+    const todo = await bloque({});
+    assert.equal(todo.filas, 9);
+    assert.match(todo.det, /Programa completo: 9 partidas de la jurisdicción /);
+    const calculo = (d) => d.match(/Cálculo: (.*?) Fuente:/)[1];
+    for (const params of [{ partida: rowsLargo[0].partida_codigo }, { unidad: rowsLargo[0].unidad, partida: rowsLargo[0].partida_codigo }]) {
+      const uno = await bloque(params);
+      assert.ok(uno.filas >= 1 && uno.filas < 9, `filtro ${JSON.stringify(Object.keys(params))}: ${uno.filas} filas`);
+      assert.match(uno.det, /Programa completo: 9 partidas/);
+      assert.equal(calculo(uno.det), calculo(todo.det), 'el cálculo cambió con el filtro');
+    }
+    report.casos.programa9 = { programa: prog, partidas: 9 };
+  });
+
+  await check('tipos_activos parcial: solo casillas y chips de los tipos activos', async () => {
+    await open(desktop, 'parcial', { marcas: '1' });
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.dataset.mkTipo)), ['E2']);
+    assert.match(await text('#pg-info'), /de 107 /);
+    assert.equal(await page.locator('.mk[data-id=PD], .mk[data-id=E1]').count(), 0);
+    const reglas = clean(await page.locator('#mk-legend-body').evaluate((e) => e.textContent));
+    assert.match(reglas, /Programa · Devengó menos del 50 % del vigente/);
+    assert.ok(!/Fila · Pagado mayor que devengado/.test(reglas) && !/Programa · Devengado mayor que el vigente/.test(reglas));
+  });
+
+  await check('PD en 2026 con fixture sintético (sin E1/E2)', async () => {
+    await open(desktop, 'pd2026', { ejercicio: 2026, marcas: '1' });
+    assert.match(await text('#pg-info'), /Filas 1–1 de 1 /);
+    assert.deepEqual(await page.locator('#detail-table .mk').evaluateAll((e) => e.map((x) => x.dataset.id)), ['PD']);
+    await page.locator('#mk-legend summary').click();
+    assert.equal(await text('#mk-legend-count'), 'Observaciones de ejecución en este recorte: 0');
+    await page.locator('#mk-tipos input[data-mk-tipo="PD"]').uncheck();
+    assert.match(await text('#detail-table .empty'), /AC · 2026\).*«Pagado mayor que devengado» sí puede aparecer/);
+  });
+
+  await check('E1 sin marcas en AC 2025: estado vacío y «Quitar el filtro»', async () => {
+    await open(desktop, 'e1vacio', { marcas: '1' });
+    assert.match(await text('#detail-table .empty'), /^No hay filas con observaciones de ejecución en este recorte \(AC · 2025\)\. Es un resultado sobre estos archivos, no una conclusión\./);
+    assert.match(await text('#mk-count'), /^0 filas con observaciones \(0 programas\)/);
+    await page.locator('#detail-table .mk-clear').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'mk-on');
+    assert.match(await text('#pg-info'), /de 1\.030 /);
+    assert.ok(!(await page.evaluate(() => location.hash)).includes('marcas='));
+  });
+
+  assert.deepEqual(report.redBloqueada, [], 'La página intentó acceder a red externa');
+} catch (error) {
+  report.fallos.push({ caso: 'Ejecución', error: error.stack });
+  console.error(error);
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    server?.proc.kill();
+    await mkdir(dirname(reportPath), { recursive: true });
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(`Reporte: ${reportPath} · ${report.fallos.length} fallos`);
+    if (report.fallos.length) process.exitCode = 1;
+  }
+}

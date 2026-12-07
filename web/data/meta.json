@@ -7,6 +7,14 @@
   "EMAEE-2025": "2025-12-31",
   "EMAEE-2026": "2026-06-30"
  },
+ "corridas": {
+  "AC-2024": "Datos-Abiertos-Ejecucion-Presupuestaria-Diciembre-2024::Gastos Administración Central - Acumulado Diciembre 2024.xlsx",
+  "AC-2025": "Datos-Abiertos-Cuenta-de-Inversion-2025::Gastos Administración Central - Acumulado Diciembre 2025.xlsx",
+  "AC-2026": "Datos-Abiertos-Ejecucion-Presupuestaria-Junio-2026::Gastos Administración Central - Acumulado Junio 2026.xlsx",
+  "EMAEE-2024": "Datos-Abiertos-Ejecucion-Presupuestaria-Diciembre-2024::Gastos EMAEE - Acumulado Diciembre 2024.xlsx",
+  "EMAEE-2025": "Datos-Abiertos-Cuenta-de-Inversion-2025::Gastos EMAEE - Acumulado Diciembre 2025.xlsx",
+  "EMAEE-2026": "Datos-Abiertos-Ejecucion-Presupuestaria-Junio-2026::Gastos EMAEE - Acumulado Junio 2026.xlsx"
+ },
  "fuente": "https://transparencia.cba.gov.ar/ejecuciones-presupuestarias/",
  "atribucion": "Portal de Transparencia de la Provincia de Córdoba",
  "notas": [

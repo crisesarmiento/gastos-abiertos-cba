@@ -69,7 +69,8 @@
   var state = {
     tab: 'anual', tipo: 'AC', ejercicio: 2025, jur: '', unidad: '', programa: '', partida: '',
     metric: 'devengado', compare: false, dim: 'jur', n: 10,
-    sortKey: 'd', sortDir: -1, page: 0, pageSize: 25, detailAll: false
+    sortKey: 'd', sortDir: -1, page: 0, pageSize: 25, detailAll: false,
+    mkMode: '', mkOn: false, mkTipos: null
   };
   var TABS = ['anual', 'top', 'detalle', 'prov'];
 
@@ -85,6 +86,10 @@
     if (g('comparar') === '1') state.compare = true;
     if (['jur', 'unidad', 'programa', 'partida'].indexOf(g('agrupar')) >= 0) state.dim = g('agrupar');
     if ([10, 20, 50].indexOf(+g('top')) >= 0) state.n = +g('top');
+    // Capa de marcas: marcas=off|error (pruebas de aislamiento) o marcas=1 (filtro «Con marcas» encendido).
+    state.mkMode = (g('marcas') === 'off' || g('marcas') === 'error') ? g('marcas') : '';
+    state.mkOn = g('marcas') === '1';
+    state.mkTipos = p.has('marcas_tipos') ? g('marcas_tipos').split(',').filter(Boolean) : null; // vacío = ninguna casilla
   }
   function writeHash() {
     var p = new URLSearchParams();
@@ -94,6 +99,8 @@
     if (state.detailAll) p.set('todas', '1');
     if (state.compare) p.set('comparar', '1');
     p.set('agrupar', state.dim); p.set('top', state.n);
+    if (state.mkMode) p.set('marcas', state.mkMode);
+    else if (state.mkOn) { p.set('marcas', '1'); if (state.mkTipos) p.set('marcas_tipos', state.mkTipos.join(',')); }
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -354,6 +361,168 @@
     return raw ? '<small class="raw">En la fuente: ' + esc(raw) + '</small>' : '';
   }
 
+  // ---------- Capa de marcas (#14) ----------
+  // Un solo componente para PD, E1 y E2. El cálculo de cada tipo lo aportan #13, #15 y #16 en data/marcas.json;
+  // acá solo viven el registro (etiqueta, alcance, prioridad, criterio), el render, el filtro y el aislamiento.
+  var CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
+  var ISSUES = 'https://github.com/crisesarmiento/gastos-abiertos-cba/issues';
+  var MK_NOTA = 'Esto es una anomalía en los datos, no una acusación.';
+  var MK_FALLO = 'Las marcas no se pudieron calcular. Los datos y la búsqueda no cambian.';
+  var MREG = {
+    PD: { alcance: 'Fila', prio: 0, label: 'Pagado mayor que devengado', filtro: 'Pagado mayor que devengado', url: CRIT + '#pagado-mayor-que-devengado',
+      criterio: 'En una misma fila, el pagado es mayor que el devengado.' },
+    E1: { alcance: 'Programa', prio: 1, label: 'Devengado mayor que el vigente', filtro: 'Devengado mayor que el vigente (E1)', url: CRIT + '#e1',
+      criterio: 'En el programa, la suma del devengado es mayor que la suma del presupuesto vigente (cortes de cierre).' },
+    E2: { alcance: 'Programa', prio: 1, label: 'Devengó menos del 50 % del vigente', filtro: 'Devengó menos del 50 % del vigente (E2)', url: CRIT + '#e2',
+      criterio: 'En el programa, la suma del devengado es menor que el 50 % de la suma del presupuesto vigente (cortes de cierre).' }
+  };
+  var MK = { status: 'idle', activos: [], byRow: new Map(), byProg: new Map(), prog: null, seq: 0, shown: false, uiBuilt: false };
+
+  function progKey(r) { return [r.t, r.y, r.jc, r.p].join('|'); }
+  function mkOnNow() { return MK.status === 'ok' && MK.activos.length > 0 && state.tab === 'detalle'; }
+
+  function mkLoad(j) {
+    if (!j || j.version !== 1 || !Array.isArray(j.tipos_activos) || !Array.isArray(j.marcas)) throw new Error('marcas.json: estructura inválida');
+    j.tipos_activos.forEach(function (id) { if (!MREG[id]) throw new Error('marcas.json: tipo desconocido ' + id); });
+    var byRow = new Map(), byProg = new Map();
+    j.marcas.forEach(function (m) {
+      var g = m && MREG[m.id];
+      if (!g || typeof m.clave !== 'string' || typeof m.calculo !== 'string' || m.alcance !== g.alcance.toLowerCase()) throw new Error('marcas.json: marca inválida');
+      if (j.tipos_activos.indexOf(m.id) < 0) return;
+      var idx = g.alcance === 'Fila' ? byRow : byProg;
+      if (!idx.has(m.clave)) idx.set(m.clave, []);
+      idx.get(m.clave).push(m);
+    });
+    var prog = new Map();
+    DATA.forEach(function (r) { var k = progKey(r); if (!prog.has(k)) prog.set(k, []); prog.get(k).push(r); });
+    MK.byRow = byRow; MK.byProg = byProg; MK.prog = prog; MK.activos = j.tipos_activos.slice(); MK.status = 'ok';
+  }
+  function mkFail(err) {
+    MK.status = 'error';
+    if (window.console) console.error(err);
+    try { mkSync(null); } catch (e) { /* la línea neutra es lo único que importa */ }
+  }
+
+  function mkMarksOf(r) {
+    var a = (MK.byRow.get(rowKey(r)) || []).concat(MK.byProg.get(progKey(r)) || []);
+    var seen = {};
+    return a.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = true; return true; })
+      .sort(function (x, y) { return (MREG[x.id].prio - MREG[y.id].prio) || (x.id < y.id ? -1 : 1); });
+  }
+  function mkLabel(m) { return (m.id === 'E1' && m.sin_vigente === true) ? 'Devengado sin crédito vigente' : MREG[m.id].label; }
+
+  function mkChip(m, r) {
+    var g = MREG[m.id], prog = g.alcance === 'Programa';
+    var corr = META.corridas && META.corridas[r.t + '-' + r.y];
+    var names = corr == null ? [] : [].concat(corr).map(function (s) { return String(s).split('::').pop(); });
+    var fuente = names.length ? names.join('; ') : 'archivo de la corrida no informado';
+    var alc = prog
+      ? '<p class="mk-alc">Programa completo: ' + nf0.format(MK.prog.get(progKey(r)).length) + ' partidas de la jurisdicción ' + esc(r.jc + ' · ' + r.jn) +
+        '. Los montos de este cálculo no cambian con los filtros de Unidad ni de Partida.</p>'
+      : '<p class="mk-alc">Esta marca es de esta fila.</p>';
+    return '<details class="mk" data-id="' + m.id + '" data-alcance="' + g.alcance.toLowerCase() + '"><summary>' +
+      '<span class="sr-only">Marca: </span><span class="mk-ic" aria-hidden="true">ⓘ</span> <span class="mk-al">' + g.alcance + ' ·</span> ' + esc(mkLabel(m)) + '</summary>' +
+      '<div class="det">' + alc +
+      '<p><strong>Criterio:</strong> ' + esc(g.criterio) + ' <a href="' + g.url + '" target="_blank" rel="noopener noreferrer">Ver el criterio</a></p>' +
+      '<p><strong>Cálculo:</strong> ' + esc(m.calculo) + '</p>' +
+      '<p>Fuente: ' + esc(fuente) + ' · <a href="' + esc(META.fuente) + '" target="_blank" rel="noopener noreferrer">Portal de Transparencia</a></p>' +
+      '<p class="nota">' + MK_NOTA + '</p>' +
+      '<p>¿Algo no coincide? <a href="' + ISSUES + '" target="_blank" rel="noopener noreferrer">Avisá en Issues</a></p></div></details>';
+  }
+  // Hasta 2 marcas a la vista; desde la tercera, botón «+N marca(s) más».
+  function mkList(chips) {
+    if (chips.length <= 2) return '<div class="mk-list">' + chips.join('') + '</div>';
+    var id = 'mkx-' + (++MK.seq), n = chips.length - 2;
+    return '<div class="mk-list">' + chips.slice(0, 2).join('') +
+      '<button type="button" class="mk-more" aria-expanded="false" aria-controls="' + id + '">+' + n + (n === 1 ? ' marca más' : ' marcas más') + '</button>' +
+      '<div class="mk-extra" id="' + id + '" hidden>' + chips.slice(2).join('') + '</div></div>';
+  }
+
+  // Todo lo que puede fallar corre acá, antes de tocar la tabla: si falla, Detalle se pinta como siempre.
+  function mkPlan(rows) {
+    var sel = MK.activos.filter(function (id) { return !state.mkTipos || state.mkTipos.indexOf(id) >= 0; });
+    var marks = new Map(), keep = [], nF = 0, progs = new Set(), eF = 0, eProgs = new Set();
+    rows.forEach(function (r) {
+      var ms = mkMarksOf(r);
+      if (!ms.length) { return; }
+      marks.set(r, ms.map(function (m) { return mkChip(m, r); }));
+      var hit = ms.filter(function (m) { return sel.indexOf(m.id) >= 0; });
+      if (hit.length) { nF++; keep.push(r); hit.forEach(function (m) { if (MREG[m.id].alcance === 'Programa') progs.add(progKey(r)); }); }
+      var ej = ms.filter(function (m) { return m.id !== 'PD'; });
+      if (ej.length) { eF++; eProgs.add(progKey(r)); }
+    });
+    var filtered = state.mkOn ? rows.filter(function (r) { return keep.indexOf(r) >= 0; }) : rows;
+    return { rows: filtered, marks: marks, nF: nF, nP: progs.size, eF: eF, eP: eProgs.size };
+  }
+  function mkPlanSafe(rows) {
+    if (!mkOnNow()) return null;
+    try { return mkPlan(rows); } catch (e) { mkFail(e); return null; }
+  }
+
+  function plural(n, one, many) { return nf0.format(n) + ' ' + (n === 1 ? one : many); }
+  function mkSync(plan) {
+    var tab = state.tab === 'detalle';
+    var st = $('mk-status'), fl = $('mk-filter'), lg = $('mk-legend'), ct = $('mk-count');
+    st.hidden = !(tab && MK.status === 'error');
+    st.textContent = st.hidden ? '' : MK_FALLO;
+    var on = mkOnNow() && !!plan;
+    fl.hidden = lg.hidden = ct.hidden = !on;
+    if (!on) { fl.hidden = true; $('mk-legend-body').innerHTML = ''; $('mk-legend-sum').textContent = ''; $('mk-tipos').innerHTML = ''; ct.textContent = ''; MK.uiBuilt = false; return; }
+    if (!MK.uiBuilt) {
+      $('mk-tipos').innerHTML = '<legend class="sr-only">Tipos de marca</legend>' + MK.activos.map(function (id) {
+        return '<label class="check"><input type="checkbox" data-mk-tipo="' + id + '"> <span>' + esc(MREG[id].filtro) + '</span></label>';
+      }).join('');
+      $('mk-legend-body').innerHTML = '<p>Una marca señala un hecho de los archivos de la fuente. No es una conclusión ni una acusación, y no cambia las filas, los montos, el orden ni la paginación.</p><ul>' +
+        MK.activos.map(function (id) { return '<li><strong>' + MREG[id].alcance + ' · ' + esc(MREG[id].label) + ':</strong> ' + esc(MREG[id].criterio) + '</li>'; }).join('') + '</ul>' +
+        '<p>Las observaciones de programa (E1 y E2) se calculan solo en cierres de diciembre. El corte del 30/06/2026 no es de cierre: en 2026 no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer.</p>' +
+        '<p>El filtro «Con marcas» cuenta filas, no programas.</p><p id="mk-legend-count"></p>';
+      MK.uiBuilt = true;
+    }
+    $('mk-legend-sum').textContent = '¿Qué significan las marcas?';
+    $('mk-on').checked = state.mkOn;
+    $('mk-tipos').hidden = !state.mkOn;
+    Array.prototype.forEach.call($('mk-tipos').querySelectorAll('input'), function (i) {
+      i.checked = !state.mkTipos || state.mkTipos.indexOf(i.getAttribute('data-mk-tipo')) >= 0;
+    });
+    ct.textContent = plural(plan.nF, 'fila con observaciones', 'filas con observaciones') + ' (' + plural(plan.nP, 'programa', 'programas') + ') en este recorte. El filtro cuenta filas.';
+    $('mk-legend-count').textContent = 'Observaciones de ejecución en este recorte: ' +
+      (plan.eF ? plural(plan.eF, 'fila', 'filas') + ' (' + plural(plan.eP, 'programa', 'programas') + ')' : '0');
+  }
+  function mkEmptyHtml() {
+    var more = state.ejercicio === 2026 ? ' En 2026 las observaciones de ejecución se calculan solo en cierres de diciembre; «Pagado mayor que devengado» sí puede aparecer.' : '';
+    return 'No hay filas con observaciones de ejecución en este recorte (' + esc(state.tipo) + ' · ' + state.ejercicio + '). Es un resultado sobre estos archivos, no una conclusión.' + more +
+      '<br><button type="button" class="mk-clear">Quitar el filtro</button>';
+  }
+  function mkBind() {
+    $('mk-on').addEventListener('change', function (e) {
+      state.mkOn = e.target.checked; state.mkTipos = null; state.page = 0; renderDetail(currentRows()); writeHash();
+    });
+    $('mk-tipos').addEventListener('change', function () {
+      var sel = Array.prototype.filter.call($('mk-tipos').querySelectorAll('input'), function (i) { return i.checked; })
+        .map(function (i) { return i.getAttribute('data-mk-tipo'); });
+      state.mkTipos = sel.length === MK.activos.length ? null : sel;
+      state.page = 0; renderDetail(currentRows()); writeHash();
+    });
+    $('panel-detalle').addEventListener('click', function (e) {
+      var more = e.target.closest('.mk-more');
+      if (more) { // sin re-render: solo muestra u oculta las marcas extra
+        var x = document.getElementById(more.getAttribute('aria-controls')), open = more.getAttribute('aria-expanded') === 'true';
+        more.setAttribute('aria-expanded', open ? 'false' : 'true'); if (x) x.hidden = open;
+        return;
+      }
+      if (e.target.closest('.mk-clear')) {
+        state.mkOn = false; state.mkTipos = null; state.page = 0; renderDetail(currentRows()); writeHash(); $('mk-on').focus();
+      }
+    });
+  }
+  function mkStart() {
+    if (state.mkMode === 'off') return;
+    if (state.mkMode === 'error') { MK.status = 'error'; renderDetail(currentRows()); return; }
+    fetch('data/marcas.json').then(function (r) { if (!r.ok) throw new Error('marcas.json: ' + r.status); return r.json(); })
+      .then(function (j) { mkLoad(j); renderDetail(currentRows()); })
+      .catch(function (err) { mkFail(err); });
+  }
+
   var COLS = [
     { k: 'jn', label: 'Jurisdicción', get: function (r) { return r.jc + ' · ' + r.jn; } },
     { k: 'u', label: 'Unidad', get: function (r) { return r.u; } },
@@ -381,6 +550,9 @@
   }
 
   function renderDetail(rows) {
+    var plan = mkPlanSafe(rows);
+    if (plan) rows = plan.rows;
+    MK.shown = !!plan;
     var f = METRICS[state.metric].f, all = state.detailAll;
     var cols = visibleCols();
     if (!cols.some(function (c) { return c.k === state.sortKey; })) { state.sortKey = f; state.sortDir = -1; }
@@ -425,7 +597,9 @@
         var title = t === 'n/d' ? ' title="no informado por la fuente"' : (t === 's/d' ? ' title="sin dato en la fuente"' : '');
         return '<td class="num' + (nd ? ' nd' : '') + (c.k === f ? ' detail-amount' : '') + '"' + title + '>' + esc(t) + '</td>';
       }).join('');
-      return '<tr class="' + (i % 2 ? 'alt' : '') + '" data-row-key="' + esc(rowKey(r)) + '">' + cells + '</tr>';
+      var chips = plan && plan.marks.get(r);
+      return '<tr class="' + (i % 2 ? 'alt' : '') + '" data-row-key="' + esc(rowKey(r)) + '">' + cells + '</tr>' +
+        (chips ? '<tr class="marks-row"><td colspan="' + cols.length + '"><div class="marks-wrap">' + mkList(chips) + '</div></td></tr>' : '');
     }).join('');
 
     var foot = '<tr><th scope="row" colspan="4">Total de ' + nf0.format(rows.length) + ' filas filtradas (todas las páginas)</th>' +
@@ -443,7 +617,7 @@
     var table = $('detail-table');
     table.classList.toggle('is-all', all);
     table.innerHTML = '<caption>' + esc(caption) + '</caption>' +
-      '<thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td colspan="' + cols.length + '" class="empty">No hay filas para este filtro.</td></tr>') + '</tbody><tfoot>' + foot + '</tfoot>';
+      '<thead><tr>' + head + '</tr></thead><tbody>' + (body || '<tr><td colspan="' + cols.length + '" class="empty">' + (plan && state.mkOn ? mkEmptyHtml() : 'No hay filas para este filtro.') + '</td></tr>') + '</tbody><tfoot>' + foot + '</tfoot>';
 
     // Tarjetas (menos de 900 px): una por fila, con el monto de la métrica activa al principio.
     var metricLabel = METRICS[state.metric].label;
@@ -466,8 +640,8 @@
         '<p class="card-sub">' + sub + '</p>' +
         '<p class="card-metric"><span class="card-label">' + esc(metricLabel) + '</span> <span class="detail-amount' + ((amt === 'n/d' || amt === 's/d') ? ' nd' : '') + '">' + esc(amt) + '</span>' + why + '</p>' +
         ratioHtml + list +
-        '<div class="marks-slot"></div></li>';
-    }).join('') : '<li class="empty">No hay filas para este filtro.</li>';
+        '<div class="marks-slot">' + (plan && plan.marks.get(r) ? mkList(plan.marks.get(r)) : '') + '</div></li>';
+    }).join('') : '<li class="empty">' + (plan && state.mkOn ? mkEmptyHtml() : 'No hay filas para este filtro.') + '</li>';
 
     var nota = [];
     if (seenND) nota.push('n/d: no informado por la fuente (compromiso de EMAEE).');
@@ -478,6 +652,7 @@
     $('pg-info').textContent = 'Filas ' + nf0.format(from) + '–' + nf0.format(Math.min(sorted.length, (state.page + 1) * state.pageSize)) + ' de ' + nf0.format(sorted.length) + ' · página ' + (state.page + 1) + ' de ' + pages;
     $('pg-prev').disabled = state.page === 0;
     $('pg-next').disabled = state.page >= pages - 1;
+    try { mkSync(plan); } catch (e) { /* la capa nunca bloquea Detalle */ }
   }
   function scrollDetailIntoView() {
     var el = $('detail-scroll').offsetParent ? $('detail-scroll') : $('detail-cards');
@@ -497,6 +672,9 @@
       $('panel-' + t).hidden = !on;
       if (on && focus) b.focus();
     });
+    // Las marcas solo existen en el DOM mientras Detalle es la vista activa.
+    if (MK.status === 'ok' && MK.shown !== mkOnNow()) renderDetail(currentRows());
+    else if (MK.status === 'error') { try { mkSync(null); } catch (e) { /* sin efecto sobre Detalle */ } }
   }
 
   // Cambia de vista. Compromiso en EMAEE solo existe en Detalle: si se sale de ahí, la métrica vuelve a Devengado.
@@ -560,6 +738,8 @@
       syncFilters(); renderAll();
     });
 
+    mkBind();
+
     // Pestañas con teclado (flechas, inicio, fin)
     var tabs = document.querySelector('.tabs');
     tabs.addEventListener('click', function (e) {
@@ -619,6 +799,7 @@
     bind();
     syncFilters();
     renderAll();
+    mkStart(); // independiente: si falla, los datos ya están en pantalla
   }).catch(function (err) {
     fail('No se pudieron cargar los datos (' + err.message + '). Si abriste el archivo con doble clic, servilo con: python3 -m http.server -d web 8000');
     if (window.console) console.error(err);
