@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const web = fileURLToPath(new URL('../../web/', import.meta.url));
-const reportPath = process.env.DETALLE_REPORT || '/tmp/opencode/gastos-6-detalle.json';
+const reportPath = process.env.DETALLE_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'detalle-report.json');
 const report = { viewports: {}, casos: {}, capturas: {}, fallos: [], redBloqueada: [] };
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
 const count = new Intl.NumberFormat('es-AR').format;
@@ -97,6 +98,7 @@ async function measure(page, label) {
 
 let server, browser;
 try {
+  await mkdir(dirname(reportPath), { recursive: true });
   const data = JSON.parse(await readFile(`${web}data/gastos.json`, 'utf8'));
   const rows = data.filas.map((f) => Object.fromEntries(data.columnas.map((c, i) => [c, f[i]])));
   const ac = rows.filter((r) => r.tipo === 'AC' && r.ejercicio === 2025);
@@ -202,6 +204,39 @@ try {
       }
     });
   }
+
+  await check('Ver todas persiste en el hash y porcentaje no ordenable', async () => {
+    const actual = report.casos.hash = {};
+    const hash = () => new URLSearchParams(new URL(page.url()).hash.slice(1));
+    for (const [layout, size] of [['tabla', desktop], ['tarjeta', mobile]]) {
+      await open(size);
+      assert.equal(hash().has('todas'), false);
+      await toggle.check();
+      assert.equal(hash().get('todas'), '1');
+      actual[layout] = { abierto: new URL(page.url()).hash };
+      await page.reload();
+      await page.locator('#pg-info:text-matches("^Filas ")').waitFor();
+      assert.equal(await toggle.isChecked(), true);
+      assert.equal(hash().get('todas'), '1');
+      assert.deepEqual((await measure(page, 'Devengado')).headers.slice(4, 8), Object.keys(stages));
+      if (layout === 'tarjeta') assert.equal(await cardRows.first().locator('dl > div').count(), 4);
+      for (const expanded of [true, false]) {
+        if (!expanded) await toggle.uncheck();
+        const ratio = page.locator(`${table} thead th`).filter({ hasText: 'Devengado / vigente' });
+        assert.equal(await ratio.count(), 1);
+        assert.equal(await ratio.locator('button, .arrow, [data-sort]').count(), 0);
+        assert.equal(await ratio.getAttribute('aria-sort'), null);
+      }
+      assert.equal(hash().has('todas'), false);
+      actual[layout].cerrado = new URL(page.url()).hash;
+      await page.reload();
+      await page.locator('#pg-info:text-matches("^Filas ")').waitFor();
+      assert.equal(await toggle.isChecked(), false);
+      assert.equal(hash().has('todas'), false);
+      await open(size, { todas: '1' });
+      assert.equal(await toggle.isChecked(), true, 'Debe leer todas=1 desde un enlace nuevo');
+    }
+  });
 
   await check('Cambios de métrica, caption parcial y texto largo', async () => {
     const actual = report.casos.metricas = {};

@@ -81,6 +81,7 @@
     if (g('ejercicio') && YEARS.indexOf(+g('ejercicio')) >= 0) state.ejercicio = +g('ejercicio');
     ['jur', 'unidad', 'programa', 'partida'].forEach(function (k) { if (g(k)) state[k] = g(k); });
     if (METRICS[g('metrica')]) state.metric = g('metrica');
+    state.detailAll = g('todas') === '1';
     if (g('comparar') === '1') state.compare = true;
     if (['jur', 'unidad', 'programa', 'partida'].indexOf(g('agrupar')) >= 0) state.dim = g('agrupar');
     if ([10, 20, 50].indexOf(+g('top')) >= 0) state.n = +g('top');
@@ -90,6 +91,7 @@
     p.set('vista', state.tab); p.set('tipo', state.tipo); p.set('ejercicio', state.ejercicio);
     ['jur', 'unidad', 'programa', 'partida'].forEach(function (k) { if (state[k]) p.set(k, state[k]); });
     p.set('metrica', state.metric);
+    if (state.detailAll) p.set('todas', '1');
     if (state.compare) p.set('comparar', '1');
     p.set('agrupar', state.dim); p.set('top', state.n);
     history.replaceState(null, '', '#' + p.toString());
@@ -405,6 +407,7 @@
 
     var head = cols.map(function (c) {
       var cls = c.num ? 'num' : '';
+      // El porcentaje es informativo: no tiene botón, flecha ni aria-sort.
       if (c.pct) return '<th scope="col" class="' + cls + '">' + esc(c.label) + '</th>';
       var sel = c.k === state.sortKey;
       return '<th scope="col" class="' + cls + '" aria-sort="' + (sel ? (dir > 0 ? 'ascending' : 'descending') : 'none') + '">' +
@@ -540,7 +543,7 @@
     $('page-size').addEventListener('change', function (e) { state.pageSize = +e.target.value; state.page = 0; renderAll(); });
     $('pg-prev').addEventListener('click', function () { state.page = Math.max(0, state.page - 1); renderDetail(currentRows()); scrollDetailIntoView(); });
     $('pg-next').addEventListener('click', function () { state.page++; renderDetail(currentRows()); scrollDetailIntoView(); });
-    $('detail-all').addEventListener('change', function (e) { state.detailAll = e.target.checked; state.page = 0; renderDetail(currentRows()); });
+    $('detail-all').addEventListener('change', function (e) { state.detailAll = e.target.checked; state.page = 0; renderDetail(currentRows()); writeHash(); });
     $('detail-table').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-sort]');
       if (!b) return;
@@ -604,6 +607,7 @@
     YEARS = Array.from(new Set(DATA.map(function (r) { return r.y; }))).sort();
     state.ejercicio = YEARS[YEARS.length - 2] || YEARS[0];
     readHash();
+    $('detail-all').checked = state.detailAll;
     $('f-ejercicio').innerHTML = YEARS.map(function (y) {
       return '<option value="' + y + '">' + y + (isPartial(y, 'AC') ? ' (parcial)' : '') + '</option>';
     }).join('');
