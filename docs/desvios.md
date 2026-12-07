@@ -33,5 +33,25 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
   .venv/bin/python -c "import duckdb; q = \"WITH ac AS (SELECT fecha_corte, CAST(compromiso AS DECIMAL(20,2)) AS c, CAST(devengado AS DECIMAL(20,2)) AS d FROM read_csv('data/processed/hecho_agregado.csv', all_varchar=true) WHERE tipo = 'AC' QUALIFY fecha_corte = max(fecha_corte) OVER (PARTITION BY ejercicio)) SELECT coalesce(fecha_corte, 'Últimos cortes'), count(*) FILTER (WHERE c = d), count(*), count(*) FILTER (WHERE d > c) FROM ac GROUP BY GROUPING SETS ((fecha_corte), ()) ORDER BY fecha_corte NULLS LAST\"; print('Corte | Iguales/total | Devengado > compromiso'); [print(f'{corte} | {iguales}/{total} | {mayores}') for corte, iguales, total, mayores in duckdb.sql(q).fetchall()]"
   ```
 
+<a id="limites-de-las-observaciones"></a>
+
+## Límites de las observaciones
+
+Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). Son un contrato documental; esta PR no implementa marcas ni cambia datos.
+
+- **Vigente negativo:** queda fuera de E1/E2 y no se marca como observación de ejecución. La regla se conserva aunque el CSV actual no tenga filas con `presupuesto_vigente < 0`.
+- **Cortes que no son de cierre (`mes ≠ 12`):** no se marcan E1 ni E2, incluido el corte de junio de 2026. La comparación es por programa, no por partida; `PD` sí admite cualquier mes.
+- **Crédito original (E3):** `hecho_agregado.csv` no tiene esa columna. «Vigente vs original» queda como pedido de datos, no como criterio activo.
+- **Publicidad:** solo hay `partida_principal`, no subpartidas; estos datos no permiten identificarla.
+- **Fuentes faltantes:** Cumplimiento y Prioridades necesitan datos nuevos (Ley 8803, Boletín Oficial); Municipio necesita una fuente nueva. Son pedidos de datos, no criterios activos ni gestiones formales de esta PR. Se mantienen los Pendientes del README.
+
+### Pagado mayor que devengado
+
+La marca de dato `PD` compara estrictamente por centavo el pagado y el devengado acumulados de la misma fila y corte, en cualquier mes. Ver la [regla y el texto literal del detalle](criterios-observaciones.md#pagado-mayor-que-devengado). Con estos archivos no se puede explicar la diferencia.
+
+Nota acordada para el detalle de la UI, no para chips ni leyenda:
+
+> En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.
+
 ## Pendientes
 Ver README.
