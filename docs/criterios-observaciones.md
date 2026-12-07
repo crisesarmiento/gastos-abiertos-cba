@@ -1,0 +1,118 @@
+# Criterios de observaciones y marcas de dato
+
+Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). Esta documentación no implementa marcas ni modifica la web o los datos.
+
+## Alcance y cálculo común
+
+- E1 y E2 son observaciones de Ejecución a nivel **programa**: suma de partidas dentro de un mismo `tipo`, `ejercicio`, `jurisdiccion`, `programa` y `fecha_corte`. No se suman programas de distintas jurisdicciones. AC y EMAEE se calculan por separado.
+- Se comparan montos acumulados del **mismo corte**, en centavos enteros exactos, sin sumar cortes ni comparar entre años.
+- E1 y E2 se aplican solo a cierres (`mes = 12`). El corte disponible de 2026 es de junio: no se marca con E1/E2. `PD` sí se aplica en cualquier mes.
+- El vigente negativo queda fuera de E1/E2; se registra como [límite de datos](desvios.md#limites-de-las-observaciones). E2 requiere vigente positivo. Vigente = 0 y devengado = 0 no marca; devengado = vigente no marca E1.
+- Los porcentajes de presentación se truncan a un decimal (`floor`), no se redondean; por debajo de 0,1 % se muestra «menos de 0,1 %». La clasificación usa los centavos exactos, no el porcentaje mostrado. Ejemplo defensivo, no un caso actual: 49,96 % se muestra como «49,9 %», no «50,0 %».
+
+Los nombres internos E1/E2 no son etiquetas de UI. Los chips no usan «sobreejecución», «subejecución» ni «anomalía». La frase de anomalía de los textos acordados se usa **solo en el detalle**, nunca en chips ni en la leyenda.
+
+## E1
+
+Regla: `devengado > presupuesto_vigente`, en centavos, al grano de programa y solo en cierres definidos arriba.
+
+Chip: «Programa │ Devengado mayor que el vigente».
+
+Texto literal del detalle, para vigente positivo:
+
+> `Al cierre de <año>, el devengado de este programa (<$>) supera su presupuesto vigente (<$>) en <$> (<%>). Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
+
+Si vigente = 0 y devengado > 0, es E1 con el chip «Programa │ Devengado sin crédito vigente», **sin porcentaje**. No se define aquí un texto largo de detalle para ese caso: todavía no está acordado.
+
+casos actuales: 0
+
+Es un conteo sobre estos archivos, al grano y cortes indicados, no una conclusión sobre la provincia.
+
+## E2
+
+Regla: `devengado / presupuesto_vigente < 50 %`, con vigente positivo, al mismo grano y cortes que E1. En centavos puede compararse sin división: `devengado * 100 < presupuesto_vigente * 50`. Exactamente 50 % **no marca**.
+
+El umbral fijo y público es **`umbral_e2` = 50 %**. Solo se ajusta con una decisión documentada. La constante de código todavía no existe: #16 debe leer `umbral_e2` de una sola constante, compartida por el cálculo y la UI, que coincida con este contrato.
+
+Chip: «Programa │ Devengó menos del 50 % del vigente».
+
+Texto literal del detalle:
+
+> `Al cierre de <año>, este programa devengó el <%> de su presupuesto vigente (<$> de <$>). El criterio marca menos del 50 %. Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
+
+## Pagado mayor que devengado
+
+`PD` es una **marca de dato**, no una observación de ejecución. Regla: `pagado > devengado` en la misma fila y corte, comparación **estricta por centavo**, en cualquier mes (también 2026). No tiene tolerancia por monto o porcentaje ni se agrega por programa.
+
+Chip: «Fila │ Pagado mayor que devengado».
+
+Línea de cálculo del detalle, separada de la nota, con centavos exactos y formato es-AR:
+
+> Pagado $ X,XX − devengado $ Y,YY = $ D,DD · corte dd/mm/aaaa
+
+Nota literal, en otra línea del detalle, no en el chip ni en la leyenda:
+
+> En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.
+
+La [nota de límites](desvios.md#pagado-mayor-que-devengado) conserva la misma ancla en `docs/desvios.md`.
+
+## Enlaces y trazabilidad: propuesta de `corrida_id`
+
+`corrida_id` ya existe en `data/processed/hecho_agregado.csv`: identifica el archivo oficial de origen de cada fila, con formato `{stem-del-zip}::{nombre-del-xlsx}` (`ZIP::xlsx`), construido por `ingest.py`. No identifica una exportación web ni es un hash nuevo. `docs/schema.sql` define además `meta_corrida` con `corrida_id`, `fuente`, `url`, `fecha_utc`, `filas`, `sha256` y `notas`.
+
+**Propuesta para revisión de Cabildo y Lead:** reutilizar ese identificador de fuente. El contrato propuesto para #14 y las marcas es que `export_web` publique en `web/data/meta.json` el o los `corrida_id` de los últimos cortes por tipo y ejercicio que muestra la web, con la correspondencia necesaria para enlazar al archivo de origen de cada marca. El detalle «Fuente: <archivo>» y el enlace al archivo de la corrida deben resolver esa procedencia, no inventar una URL a partir del identificador.
+
+Hoy `meta.json` solo publica `cortes`, `fuente`, `atribucion` y `notas`; ni ese archivo ni `gastos.json` publican `corrida_id`. Esta PR no cambia `export_web.py`, `meta.json` ni código: deja la propuesta explícita para revisión, no la presenta como implementada.
+
+Cada marca de la UI debe enlazar al criterio y al archivo de la corrida. GitHub Pages publica solo `web/`: los enlaces al criterio serán estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
+
+- E1: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e1
+- E2: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e2
+- `PD`: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#pagado-mayor-que-devengado
+
+Las PRs de UI verifican después del merge que el `href` devuelve 200. Esta PR debe mergearse antes de #14 para que ese enlace no nazca roto. Cada detalle llevará el texto acordado «¿Algo no coincide? Avisá en Issues»; esta PR no implementa la UI.
+
+## Conteos por vista y reproducción
+
+Los conteos se obtienen de `data/processed/hecho_agregado.csv`. Si se regenera el CSV, se actualizan con el mismo cálculo, no con una interpretación nueva. E1/E2 cuentan programas; las filas E2 son las filas de partida dentro de esos programas, no observaciones independientes. `PD` cuenta filas del último corte por tipo y ejercicio, aunque su regla admite cualquier mes.
+
+| Vista | E1 (programas, cierre dic.) | E2 (programas / filas, cierre dic.) | `PD` (filas, último corte) |
+|---|---|---|---|
+| AC 2024 | casos actuales: 0 | 51 / 136 | 17 |
+| AC 2025 | casos actuales: 0 | 39 / 107 | 32 |
+| AC 2026 (corte de junio) | no se evalúa | no se evalúa | 22 |
+| EMAEE 2024 | casos actuales: 0 | 4 / 19 | 0 |
+| EMAEE 2025 | casos actuales: 0 | 5 / 11 | 2 |
+
+Con estos archivos: 0 filas con `presupuesto_vigente` negativo; en `PD`, diferencia máxima $ 0,13 y 34 filas con diferencia de $ 0,01. El programa E2 más cercano al umbral, entre los que tienen vigente positivo, devengó 48,0 % del vigente (48,09…, truncado a un decimal con `floor`). Los casos AC 2024 de devengado mayor que el vigente por partida (marzo, programa 708, partida 06; junio, programa 213, partida 06) no son E1: E1 se evalúa solo al cierre y al grano de programa.
+
+Comando reproducible (Python estándar, desde la raíz del repo):
+
+```sh
+python3 - <<'PY'
+import csv, collections
+from decimal import Decimal as D
+R = list(csv.DictReader(open("data/processed/hecho_agregado.csv", encoding="utf-8-sig")))
+d = lambda x: D(x or "0")
+P = collections.defaultdict(list)
+for r in R:
+    P[(r["tipo"], r["ejercicio"], r["jurisdiccion_codigo"], r["programa"], r["fecha_corte"])].append(r)
+e1, e2 = [], []
+for k, rs in P.items():
+    if not k[4].endswith("-12-31"):
+        continue
+    v = sum(d(x["presupuesto_vigente"]) for x in rs); dv = sum(d(x["devengado"]) for x in rs)
+    if dv > v: e1.append(k)
+    if v > 0 and dv * 100 < v * 50: e2.append((k, rs, dv / v * 100))
+print("E1", len(e1))
+print("E2 programas", sorted(collections.Counter((k[0], k[1]) for k, _, _ in e2).items()))
+print("E2 filas", sorted(collections.Counter((k[0], k[1]) for k, rs, _ in e2 for _ in rs).items()))
+print("E2 maximo exacto", max(p for _, _, p in e2), "floor 1 dec", (max(p for _, _, p in e2) * 10).to_integral_value(rounding="ROUND_FLOOR") / 10)
+ult = {}
+for r in R: ult[(r["tipo"], r["ejercicio"])] = max(ult.get((r["tipo"], r["ejercicio"]), ""), r["fecha_corte"])
+pd = [r for r in R if r["fecha_corte"] == ult[(r["tipo"], r["ejercicio"])] and d(r["pagado"]) > d(r["devengado"])]
+dif = [d(r["pagado"]) - d(r["devengado"]) for r in pd]
+print("PD", sorted(collections.Counter((r["tipo"], r["ejercicio"]) for r in pd).items()), "max", max(dif), "en 0,01:", sum(x == D("0.01") for x in dif))
+print("vigente negativo", sum(d(r["presupuesto_vigente"]) < 0 for r in R))
+PY
+```
