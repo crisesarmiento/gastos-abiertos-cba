@@ -33,6 +33,8 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
   .venv/bin/python -c "import duckdb; q = \"WITH ac AS (SELECT fecha_corte, CAST(compromiso AS DECIMAL(20,2)) AS c, CAST(devengado AS DECIMAL(20,2)) AS d FROM read_csv('data/processed/hecho_agregado.csv', all_varchar=true) WHERE tipo = 'AC' QUALIFY fecha_corte = max(fecha_corte) OVER (PARTITION BY ejercicio)) SELECT coalesce(fecha_corte, 'Últimos cortes'), count(*) FILTER (WHERE c = d), count(*), count(*) FILTER (WHERE d > c) FROM ac GROUP BY GROUPING SETS ((fecha_corte), ()) ORDER BY fecha_corte NULLS LAST\"; print('Corte | Iguales/total | Devengado > compromiso'); [print(f'{corte} | {iguales}/{total} | {mayores}') for corte, iguales, total, mayores in duckdb.sql(q).fetchall()]"
   ```
 
+<a id="limites-de-las-observaciones"></a>
+
 ## Límites de las observaciones
 
 Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). Son un contrato documental; esta PR no implementa marcas ni cambia datos.

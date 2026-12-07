@@ -102,7 +102,7 @@ for k, rs in P.items():
     if not k[4].endswith("-12-31"):
         continue
     v = sum(d(x["presupuesto_vigente"]) for x in rs); dv = sum(d(x["devengado"]) for x in rs)
-    if dv > v: e1.append(k)
+    if v >= 0 and dv > v: e1.append(k)
     if v > 0 and dv * 100 < v * 50: e2.append((k, rs, dv / v * 100))
 print("E1", len(e1))
 print("E2 programas", sorted(collections.Counter((k[0], k[1]) for k, _, _ in e2).items()))
