@@ -12,7 +12,8 @@ const web = fileURLToPath(new URL('../../web/', import.meta.url));
 const reportPath = process.env.MARCAS_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'marcas-report.json');
 const report = { casos: {}, fallos: [], redBloqueada: [] };
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
-const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo].join('|');
+// Clave única de fila (#23): códigos de finalidad y función, sin índice ni nombres.
+const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo, r.finalidad_cod, r.funcion_cod].join('|');
 const progKey = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.programa].join('|');
 const pesos = (c) => `$ ${new Intl.NumberFormat('es-AR').format(c / 100n)}`;
 const CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
@@ -92,6 +93,9 @@ try {
   const data = JSON.parse(await readFile(`${web}data/gastos.json`, 'utf8'));
   const meta = JSON.parse(await readFile(`${web}data/meta.json`, 'utf8'));
   const rows = data.filas.map((f) => Object.fromEntries(data.columnas.map((c, i) => [c, f[i]])));
+  for (const c of ['finalidad_cod', 'finalidad', 'funcion_cod', 'funcion']) assert.ok(data.columnas.includes(c), `Falta la columna ${c} en gastos.json (regenerar datos, #23)`);
+  assert.ok(rows.every((r) => typeof r.finalidad_cod === 'string' && typeof r.funcion_cod === 'string'), 'Código de finalidad/función ausente: debe ser cadena (vacía si no hay código)');
+  assert.equal(new Set(rows.map(key)).size, rows.length, 'La clave de fila debe ser única en todo gastos.json');
   const { e2, pd, counts, programs } = buildFixtures(rows);
   report.recalculoE2 = counts;
   const totalE2 = Object.values(counts).reduce((a, c) => a + c.filas, 0);
@@ -629,6 +633,33 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'mk-on');
     assert.match(await text('#pg-info'), /de 1\.030 /);
     assert.ok(!(await page.evaluate(() => location.hash)).includes('marcas='));
+  });
+
+  // #23: dos filas que antes compartían clave (AC 2025, jur 125, programa 267, partida 03; función 40300 Transporte vs 40500 Agricultura; misma finalidad 40000).
+  // La marca PD de la primera no se contagia a la segunda. El fixture se arma a mano: no es un cálculo de producción.
+  await check('Claves únicas: una marca de fila no se contagia a la fila hermana (finalidad/función distintas)', async () => {
+    const hermanas = rows.filter((r) => r.tipo === 'AC' && r.ejercicio === 2025 && r.jur_codigo === '125'
+      && r.programa.startsWith('267 - ') && r.partida_codigo === '03');
+    const transporte = hermanas.filter((r) => r.funcion_cod === '40300'), agro = hermanas.filter((r) => r.funcion_cod === '40500');
+    assert.equal(transporte.length, 1, 'Transporte 40300'); assert.equal(agro.length, 1, 'Agricultura 40500');
+    assert.notEqual(key(transporte[0]), key(agro[0]));
+    assert.equal(hermanas.filter((r) => BigInt(r.pagado) > BigInt(r.devengado)).length, 1);
+    assert.ok(BigInt(transporte[0].pagado) > BigInt(transporte[0].devengado), 'La fila de Transporte es la que tiene PD');
+    marcasBody.hermanas = { version: 1, tipos_activos: ['PD'], marcas: [{ id: 'PD', alcance: 'fila', clave: key(transporte[0]), calculo: 'Fixture sintético de PD (clave única).' }] };
+    const params = { jur: '125', programa: transporte[0].programa, partida: '03', unidad: transporte[0].unidad };
+    for (const [layout, size, rowSel, chipSel] of [['tabla', desktop, '#detail-table tbody tr[data-row-key]', '#detail-table .mk'], ['tarjeta', mobile, '#detail-cards > li[data-row-key]', '#detail-cards .mk']]) {
+      await open(size, 'hermanas', params);
+      const claves = await page.locator(rowSel).evaluateAll((e) => e.map((x) => x.dataset.rowKey));
+      assert.deepEqual(claves.sort(), [key(transporte[0]), key(agro[0])].sort(), layout);
+      const marcada = await page.locator(`${rowSel.replace('[data-row-key]', '')}[data-row-key="${key(transporte[0])}"]`).count();
+      assert.equal(marcada, 1);
+      assert.equal(await page.locator(chipSel).count(), 1, `${layout}: una sola marca`);
+      const chipDe = await page.locator(chipSel).first().evaluate((el) => (el.closest('tr.marks-row')?.previousElementSibling ?? el.closest('li')).dataset.rowKey);
+      assert.equal(chipDe, key(transporte[0]), `${layout}: la marca va en la fila de Transporte`);
+      // Con el filtro «Con marcas» queda solo la fila marcada.
+      await open(size, 'hermanas', { ...params, marcas: '1' });
+      assert.deepEqual(await page.locator(rowSel).evaluateAll((e) => e.map((x) => x.dataset.rowKey)), [key(transporte[0])], `${layout}: filtro`);
+    }
   });
 
   assert.deepEqual(report.redBloqueada, [], 'La página intentó acceder a red externa');

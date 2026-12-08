@@ -20,11 +20,14 @@ const stages = {
   Devengado: 'devengado',
   Pagado: 'pagado',
 };
-const dimensions = ['Jurisdicción', 'Unidad', 'Programa', 'Partida'];
+const dimensions = ['Jurisdicción', 'Unidad', 'Programa', 'Partida', 'Finalidad', 'Función'];
 const table = '#detail-table';
 const cards = '#detail-cards';
 const inside = (rect, box) => rect.width > 0 && rect.left >= box.left - 1 && rect.right <= box.right + 1;
-const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo].join('|');
+// Clave única de fila (#23): códigos de finalidad y función, sin índice ni nombres.
+const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo, r.finalidad_cod, r.funcion_cod].join('|');
+const fin = (r) => (r.finalidad_cod && r.finalidad ? `${r.finalidad_cod} · ${r.finalidad}` : r.finalidad_cod || r.finalidad);
+const fun = (r) => (r.funcion_cod && r.funcion ? `${r.funcion_cod} · ${r.funcion}` : r.funcion_cod || r.funcion);
 const filters = (r) => ({
   tipo: r.tipo, ejercicio: r.ejercicio, jur: r.jur_codigo,
   unidad: r.unidad, programa: r.programa, partida: r.partida_codigo,
@@ -106,13 +109,15 @@ try {
   assert.ok(exact, 'No está la fila AC 2025, programa 754, partida 11');
   const missing = rows.find((r) => r.tipo === 'EMAEE' && r.ejercicio === 2025 && r.pagado == null);
   const long = rows.reduce((a, b) => a.programa.length > b.programa.length ? a : b);
-  // La clave contractual se repite en algunas filas de la fuente.
+  for (const c of ['finalidad_cod', 'finalidad', 'funcion_cod', 'funcion']) assert.ok(data.columnas.includes(c), `Falta la columna ${c} en gastos.json (regenerar datos, #23)`);
+  // La clave contractual (con finalidad y función) es única: ninguna clave puede repetirse.
   const byKey = new Map();
   for (const row of rows) {
     const k = key(row);
     if (!byKey.has(k)) byKey.set(k, []);
     byKey.get(k).push(row);
   }
+  assert.ok([...byKey.values()].every((g) => g.length === 1), 'Claves de fila repetidas en gastos.json');
   server = await startServer();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
   report.chromium = browser.version();
@@ -196,7 +201,8 @@ try {
           const row = matches?.[0];
           assert.ok(row, `Clave de tarjeta inválida: ${card.key}`);
           assert.equal(clean(card.heading), clean(row.programa));
-          for (const s of [row.jur_nombre, row.unidad, row.partida_nombre]) assert.ok(clean(card.text).includes(clean(s)), s);
+          for (const s of [row.jur_nombre, row.unidad, row.partida_nombre, fin(row), fun(row)]) assert.ok(clean(card.text).includes(clean(s)), s);
+          assert.equal(matches.length, 1, `Clave de tarjeta repetida: ${card.key}`);
           assert.ok(matches.some((r) => clean(card.amount) === money(BigInt(r.devengado))));
           assert.ok(card.visible && card.amountBeforeRatio && card.amountFont > card.ratioFont && card.marksAtEnd);
         }
@@ -218,7 +224,7 @@ try {
       await page.locator('#pg-info:text-matches("^Filas ")').waitFor();
       assert.equal(await toggle.isChecked(), true);
       assert.equal(hash().get('todas'), '1');
-      assert.deepEqual((await measure(page, 'Devengado')).headers.slice(4, 8), Object.keys(stages));
+      assert.deepEqual((await measure(page, 'Devengado')).headers.slice(6, 10), Object.keys(stages));
       if (layout === 'tarjeta') assert.equal(await cardRows.first().locator('dl > div').count(), 4);
       for (const expanded of [true, false]) {
         if (!expanded) await toggle.uncheck();
@@ -311,7 +317,7 @@ try {
       assert.match(actual[layout].pagado, /\bs\/d\b/i);
       assert.doesNotMatch(actual[layout].pagado, /\$\s*0\b/);
       await toggle.check();
-      const stage = layout === 'tabla' ? loc.locator('td').nth(5)
+      const stage = layout === 'tabla' ? loc.locator('td').nth(7)
         : loc.locator('dl > div').filter({ has: page.getByText('Compromiso', { exact: true }) }).locator('dd');
       actual[layout].todas = await text(stage);
       assert.match(actual[layout].todas, /\bn\/d\b/i);
@@ -369,7 +375,7 @@ try {
     actual.sticky = await measure(page, 'Jurisdicción');
     assert.ok(actual.sticky.scroll.scrollLeft > 0 && inside(actual.sticky.th, actual.sticky.scroll.rect));
     assert.ok(inside(actual.sticky.cell, actual.sticky.scroll.rect));
-    assert.deepEqual(actual.sticky.headers.slice(0, 8), [...dimensions, ...Object.keys(stages)]);
+    assert.deepEqual(actual.sticky.headers.slice(0, 10), [...dimensions, ...Object.keys(stages)]);
     actual.ordenes = {};
     for (const [i, [stage, col]] of Object.entries(stages).entries()) {
       const th = header(stage);
@@ -382,7 +388,7 @@ try {
         assert.ok(await btn.evaluate((el) => el === document.activeElement), `Se perdió el foco en ${stage}`);
         const direction = await th.getAttribute('aria-sort');
         assert.match(direction, /^(ascending|descending)$/);
-        const amounts = (await tableRows.locator(`td:nth-child(${i + 5})`).allTextContents()).map(clean);
+        const amounts = (await tableRows.locator(`td:nth-child(${i + 7})`).allTextContents()).map(clean);
         const expected = direction === 'ascending' ? sorted.slice(0, 25) : sorted.slice(-25).reverse();
         directions.push({ direction, primero: amounts[0], ultimo: amounts.at(-1) });
         assert.deepEqual(amounts, expected.map((v) => money(BigInt(v), true)), `${stage}: orden ${direction}`);
@@ -483,6 +489,70 @@ try {
       assert.doesNotMatch(await text(row.nth(2)), /En la fuente:/i);
     }
   });
+  // #23: columnas nuevas y data-row-key únicos en TODO el DOM (tabla y tarjetas juntas), en cada página y al cambiar de tamaño.
+  await check('Finalidad/función: columnas, tarjetas y data-row-key únicos en el DOM (páginas, móvil y resize)', async () => {
+    const actual = report.casos.clavesUnicas = {};
+    const all = () => page.evaluate(() => [...document.querySelectorAll('[data-row-key]')].map((el) => ({ k: el.dataset.rowKey, tag: el.tagName })));
+    const assertUnique = (list, tag, etiqueta) => {
+      const claves = list.map((x) => x.k);
+      assert.equal(new Set(claves).size, claves.length, `${etiqueta}: data-row-key repetido en el DOM`);
+      assert.ok(list.every((x) => x.tag === tag), `${etiqueta}: clave en la vista inactiva`);
+    };
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    for (const [layout, size, tag, loc] of [['tabla', desktop, 'TR', tableRows], ['tarjeta', mobile, 'LI', cardRows], ['tarjeta-320', [320, 700], 'LI', cardRows]]) {
+      await open(size);
+      assert.ok(await overflow(), `${layout}: overflow horizontal`);
+      const pages = Math.ceil(ac.length / 25);
+      const vistas = new Set();
+      for (let p = 0; p < pages; p++) {
+        const list = await all();
+        assert.equal(list.length, await loc.count());
+        assertUnique(list, tag, `${layout} p.${p + 1}`);
+        assert.ok(await overflow(), `${layout} p.${p + 1}: overflow horizontal`);
+        for (const x of list) { assert.ok(!vistas.has(x.k), `${layout}: clave repetida entre páginas`); vistas.add(x.k); }
+        if (p < pages - 1) await page.locator('#pg-next').click();
+      }
+      assert.equal(vistas.size, ac.length, `${layout}: filas recorridas`);
+      actual[layout] = { claves: vistas.size, paginas: pages };
+    }
+    // Columnas y contenido: código y nombre de ambas.
+    await open(desktop);
+    const celdas = await tableRows.first().locator('td').allTextContents();
+    const r0 = byKey.get(await tableRows.first().getAttribute('data-row-key'))[0];
+    assert.equal(clean(celdas[4]), clean(fin(r0))); assert.equal(clean(celdas[5]), clean(fun(r0)));
+    // Colisiones de la clave vieja: ahora se distinguen por finalidad/función.
+    const sub = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo].join('|');
+    const viejas = new Map();
+    for (const r of rows) viejas.set(sub(r), [...(viejas.get(sub(r)) ?? []), r]);
+    const hermanas = [...viejas.values()].filter((g) => g.length > 1);
+    assert.ok(hermanas.length > 0, 'Faltan colisiones de la clave vieja para probar');
+    actual.colisiones = hermanas.length;
+    const g = hermanas.find((x) => x[0].tipo === 'AC' && x[0].ejercicio === 2025) ?? hermanas[0];
+    assert.equal(new Set(g.map(key)).size, g.length);
+    const textos = (r) => `${fin(r)}|${fun(r)}`;
+    for (const [layout, size, loc] of [['tabla', desktop, tableRows], ['tarjeta', mobile, cardRows]]) {
+      await open(size, { tipo: g[0].tipo, ejercicio: g[0].ejercicio, ...filters(g[0]) });
+      assert.equal(await loc.count(), g.length, `${layout}: filas hermanas`);
+      const t = (await loc.allInnerTexts()).map(clean);
+      for (const r of g) assert.ok(t.some((x) => x.includes(clean(fin(r))) && x.includes(clean(fun(r)))), `${layout}: ${textos(r)}`);
+      assert.ok(await overflow());
+    }
+    // Resize desktop → móvil → desktop: la clave pasa a la vista activa y nunca se duplica; estado intacto.
+    await open(desktop);
+    await page.locator('#pg-next').click();
+    const antes = await info();
+    for (const [size, tag] of [[[390, 844], 'LI'], [[1440, 900], 'TR'], [[320, 700], 'LI'], [[899, 900], 'LI'], [[900, 900], 'TR']]) {
+      await page.setViewportSize({ width: size[0], height: size[1] });
+      await page.waitForFunction((t) => [...document.querySelectorAll('[data-row-key]')].every((el) => el.tagName === t), tag);
+      const list = await all();
+      assert.equal(list.length, 25, `resize ${size[0]}: filas con clave`);
+      assertUnique(list, tag, `resize ${size[0]}`);
+      assert.equal(await info(), antes, `resize ${size[0]}: cambió la página`);
+      assert.ok(await overflow(), `resize ${size[0]}: overflow`);
+    }
+    assert.equal(await page.locator('[data-row-key]').count(), 25);
+  });
+
   assert.deepEqual(report.redBloqueada, [], 'La página intentó acceder a red externa');
 } catch (error) {
   report.fallos.push({ caso: 'Ejecución', error: error.stack });
