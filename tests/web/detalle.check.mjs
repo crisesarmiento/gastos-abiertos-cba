@@ -131,6 +131,8 @@ try {
     }
     // Los casos sintéticos se sirven solo a este navegador, nunca se escriben en web/data.
     if (fixture && url.pathname === '/data/gastos.json') return route.fulfill({ json: fixture });
+    // Este chequeo mide filas, orden y montos sin la capa de marcas (la cubre marcas.check.mjs): marcas.json vacío inyectado.
+    if (url.pathname === '/data/marcas.json') return route.fulfill({ json: { version: 1, tipos_activos: [], marcas: [] } });
     return route.continue();
   });
   const page = await context.newPage();

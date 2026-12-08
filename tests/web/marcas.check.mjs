@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 // Chequeo de la capa de marcas (#14). Los marcas.json de prueba se inyectan con page.route:
-// nunca se escriben en web/data. E2 se recalcula acá desde gastos.json (no es el cálculo de producción).
+// nunca se escriben en web/data; los casos «real» leen el marcas.json publicado. E2 se recalcula acá desde gastos.json (no es el cálculo de producción).
 const web = fileURLToPath(new URL('../../web/', import.meta.url));
 const reportPath = process.env.MARCAS_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'marcas-report.json');
 const report = { casos: {}, fallos: [], redBloqueada: [] };
@@ -19,6 +19,11 @@ const pesos = (c) => `$ ${new Intl.NumberFormat('es-AR').format(c / 100n)}`;
 const CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
 const ISSUES = 'https://github.com/crisesarmiento/gastos-abiertos-cba/issues';
 const MSG_FALLO = 'Las marcas no se pudieron calcular. Los datos y la búsqueda no cambian.';
+const EXPECTED_PD = { 'AC-2024': 17, 'AC-2025': 32, 'AC-2026': 22, 'EMAEE-2024': 0, 'EMAEE-2025': 2 };
+const NOTA_PD = 'En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.';
+const fmt = (c) => { const a = c < 0n ? -c : c; return `${c < 0n ? '-' : ''}$ ${new Intl.NumberFormat('es-AR').format(a / 100n)},${String(a % 100n).padStart(2, '0')}`; };
+const fecha = (iso) => iso.split('-').reverse().join('/');
+const calculoPd = (r) => `Pagado ${fmt(BigInt(r.pagado))} − devengado ${fmt(BigInt(r.devengado))} = ${fmt(BigInt(r.pagado) - BigInt(r.devengado))} · corte ${fecha(r.fecha_corte)}`;
 const EXPECTED_E2 = { 'AC-2024': 136, 'AC-2025': 107, 'EMAEE-2024': 19, 'EMAEE-2025': 11 };
 
 async function startServer() {
@@ -105,6 +110,16 @@ try {
   const e2Keys = new Set(e2.map((m) => m.clave));
   assert.ok(pd.every((m) => e2Keys.has(progKey(rows.find((r) => key(r) === m.clave)))), 'PD 754/773 deberían caer en programas E2');
 
+  // PD esperado: derivado de gastos.json (pagado > devengado en centavos, ambos informados).
+  const pdReal = rows.filter((r) => r.pagado != null && r.devengado != null && BigInt(r.pagado) > BigInt(r.devengado));
+  const pdRealKeys = new Set(pdReal.map(key));
+  const pdPorVista = {};
+  for (const r of pdReal) { const c = `${r.tipo}-${r.ejercicio}`; pdPorVista[c] = (pdPorVista[c] ?? 0) + 1; }
+  for (const c of Object.keys(EXPECTED_PD)) assert.equal(pdPorVista[c] ?? 0, EXPECTED_PD[c], `PD derivado ${c}`);
+  assert.equal(pdReal.length, 73, 'PD derivado de gastos.json');
+  assert.ok(pd.every((m) => pdRealKeys.has(m.clave)), 'las filas 754 y 773 son PD reales');
+  const marcasRealE2 = { version: 1, tipos_activos: ['E1', 'E2', 'PD'], marcas: [...pdReal.map((r) => ({ id: 'PD', alcance: 'fila', clave: key(r), calculo: calculoPd(r) })), ...e2] };
+  const notaDocs = async (f) => (await readFile(new URL(`../../docs/${f}`, import.meta.url), 'utf8')).split('\n').filter((l) => l.startsWith('> En los archivos oficiales,')).map((l) => l.slice(2));
   const marcasE2 = { version: 1, tipos_activos: ['E1', 'E2', 'PD'], marcas: [...pd, ...e2] };
   // Tres marcas sobre la fila 754: PD + E1 (sin vigente) + E2. Solo para ver el diseño; el dato real no las mezcla.
   const row754 = rows.find((r) => key(r) === pd[0].clave);
@@ -129,7 +144,7 @@ try {
   let mode = 'prod';
   const marcasBody = {
     prod: { version: 1, tipos_activos: [], marcas: [] },
-    e2: marcasE2, tres: marcasTres, parcial: marcasParcial, pd2026: marcasPd2026, e1vacio: marcasE1Vacio, version2: { version: 2, tipos_activos: [], marcas: [] },
+    e2: marcasE2, realE2: marcasRealE2, tres: marcasTres, parcial: marcasParcial, pd2026: marcasPd2026, e1vacio: marcasE1Vacio, version2: { version: 2, tipos_activos: [], marcas: [] },
   };
   server = await startServer();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
@@ -191,8 +206,8 @@ try {
   const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const contrast = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-  // 1. Producción: tipos_activos vacío => la página queda como hoy.
-  await check('Producción (tipos_activos vacío): sin filtro, leyenda ni chips', async () => {
+  // 1. marcas.json vacío inyectado => la página queda como sin marcas.
+  await check('marcas.json vacío (inyectado): sin filtro, leyenda ni chips', async () => {
     await open(desktop, 'prod');
     assert.equal(await page.locator('.mk').count(), 0);
     for (const sel of ['#mk-filter', '#mk-legend', '#mk-status', '#mk-count']) assert.equal(await page.locator(sel).isVisible(), false, sel);
@@ -202,13 +217,13 @@ try {
   });
 
   // 2. Aislamiento: mismas filas, orden y paginación en todos los modos.
-  await check('Aislamiento: off, error, 404, JSON inválido, versión 2, vacío y activo con filtro apagado', async () => {
+  await check('Aislamiento: off, error, 404, JSON inválido, versión 2, vacío, fixture activo y marcas.json real con filtro apagado', async () => {
     const result = {};
     for (const [tipo, ejercicio] of [['AC', 2025], ['EMAEE', 2025]]) {
       let base;
       for (const [label, m, hash] of [
         ['off', 'e2', { marcas: 'off' }], ['error', 'e2', { marcas: 'error' }], ['404', '404', {}], ['invalido', 'invalid', {}],
-        ['version2', 'version2', {}], ['vacio', 'prod', {}], ['activo-filtro-apagado', 'e2', {}],
+        ['version2', 'version2', {}], ['vacio', 'prod', {}], ['activo-filtro-apagado', 'e2', {}], ['real-filtro-apagado', 'real', {}],
       ]) {
         await open(desktop, m, { tipo, ejercicio, ...hash });
         const got = await firstLast();
@@ -218,12 +233,13 @@ try {
         const wantsLine = ['error', '404', 'invalido', 'version2'].includes(label);
         assert.equal(line, wantsLine, `${label}: línea neutra`);
         if (wantsLine) assert.equal(await text('#mk-status'), MSG_FALLO);
-        if (label !== 'activo-filtro-apagado') assert.equal(await page.locator('.mk').count(), 0, `${label}: sin chips`);
+        const activo = label.endsWith('filtro-apagado');
+        if (!activo) assert.equal(await page.locator('.mk').count(), 0, `${label}: sin chips`);
         else {
           assert.equal(await page.locator('#mk-filter').isVisible(), true);
           assert.equal(await page.locator('#mk-on').isChecked(), false);
         }
-        if (label !== 'activo-filtro-apagado') assert.equal(await page.locator('#mk-filter').isVisible(), false);
+        if (!activo) assert.equal(await page.locator('#mk-filter').isVisible(), false);
         assert.ok(!/#.*marcas=1/.test(await page.evaluate(() => location.hash)) , 'hash con filtro apagado');
       }
       result[`${tipo}-${ejercicio}`] = { primera: base[0].length, ultima: base[2].length, info: [base[1], base[3]] };
@@ -620,9 +636,14 @@ try {
     assert.match(await text('#pg-info'), /Filas 1–1 de 1 /);
     assert.deepEqual(await page.locator('#detail-table .mk').evaluateAll((e) => e.map((x) => x.dataset.id)), ['PD']);
     await page.locator('#mk-legend summary').click();
-    assert.equal(await text('#mk-legend-count'), 'Observaciones de ejecución en este recorte: 0');
+    // Solo PD activo: ni conteo de observaciones ni mención de E1/E2 en la leyenda.
+    assert.equal(await page.locator('#mk-legend-count').count(), 0);
+    assert.doesNotMatch(await text('#mk-legend-body'), /Observaciones de ejecución|E1|E2/);
+    assert.match(await text('#mk-count'), /^1 fila con marcas en este recorte\. El filtro cuenta filas\.$/);
     await page.locator('#mk-tipos input[data-mk-tipo="PD"]').uncheck();
-    assert.match(await text('#detail-table .empty'), /AC · 2026\).*«Pagado mayor que devengado» sí puede aparecer/);
+    const vacio = await text('#detail-table .empty');
+    assert.match(vacio, /^No hay filas con marcas en este recorte \(AC · 2026\)\./);
+    assert.doesNotMatch(vacio, /observaciones|E1|E2/);
   });
 
   await check('E1 sin marcas en AC 2025: estado vacío y «Quitar el filtro»', async () => {
@@ -659,6 +680,168 @@ try {
       // Con el filtro «Con marcas» queda solo la fila marcada.
       await open(size, 'hermanas', { ...params, marcas: '1' });
       assert.deepEqual(await page.locator(rowSel).evaluateAll((e) => e.map((x) => x.dataset.rowKey)), [key(transporte[0])], `${layout}: filtro`);
+    }
+  });
+
+  // ---- Marcas PD reales (web/data/marcas.json publicado) ----
+  const sets = (w) => new Set(w.marks.filter(([, ids]) => ids.includes('PD')).map(([k]) => k));
+  const esperadoVista = (tipo, ejercicio) => new Set(pdReal.filter((r) => r.tipo === tipo && r.ejercicio === ejercicio).map(key));
+  const VISTAS = [['AC', 2024], ['AC', 2025], ['AC', 2026], ['EMAEE', 2024], ['EMAEE', 2025]];
+
+  await check('PD real: 73 filas = 17 / 32 / 22 / 0 / 2, claves iguales al cálculo derivado de gastos.json', async () => {
+    let total = 0; const medido = {};
+    for (const [tipo, ejercicio] of VISTAS) {
+      await open(desktop, 'real', { tipo, ejercicio });
+      const w = await walk();
+      const got = sets(w);
+      assert.deepEqual(got, esperadoVista(tipo, ejercicio), `${tipo} ${ejercicio}`);
+      assert.equal(got.size, EXPECTED_PD[`${tipo}-${ejercicio}`]);
+      assert.ok(w.marks.every(([, ids]) => ids.length === 1 && ids[0] === 'PD'), 'solo PD, sin E1/E2');
+      assert.equal(w.keys.length, rows.filter((r) => r.tipo === tipo && r.ejercicio === ejercicio).length, 'filas no cambian');
+      medido[`${tipo}-${ejercicio}`] = got.size; total += got.size;
+    }
+    assert.equal(total, 73);
+    report.casos.pdReal = { ...medido, total };
+  });
+
+  await check('PD real: mismas filas con vigente / devengado / pagado y con otro orden', async () => {
+    const res = {};
+    for (const metrica of ['vigente', 'devengado', 'pagado']) {
+      await open(desktop, 'real', { metrica });
+      const w = await walk();
+      assert.deepEqual(sets(w), esperadoVista('AC', 2025), `metrica=${metrica}`);
+      res[metrica] = sets(w).size;
+    }
+    await open(desktop, 'real', { metrica: 'devengado' });
+    await page.selectOption('#page-size', '100');
+    await page.locator('#detail-table th button[data-sort="jn"]').click();
+    const w = await walk();
+    assert.deepEqual(sets(w), esperadoVista('AC', 2025), 'orden por jurisdicción');
+    report.casos.pdMetricas = res;
+  });
+
+  await check('PD real: filtro «Con marcas» cuenta filas con texto de marcas (sin «observaciones» ni «programas»)', async () => {
+    await open(desktop, 'real', { marcas: '1' });
+    assert.match(await text('#pg-info'), /de 32 · página 1 de 2$/);
+    assert.equal(await text('#mk-count'), '32 filas con marcas en este recorte. El filtro cuenta filas.');
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.dataset.mkTipo)), ['PD']);
+    await page.locator('#mk-legend summary').click();
+    const ley = await text('#mk-legend-body');
+    assert.doesNotMatch(ley, /Observaciones de ejecución|E1|E2|anomal/i);
+    assert.equal(await page.locator('#mk-legend-count').count(), 0);
+    // Textos de Cabildo (PO): etiqueta con conteo en filas y leyenda literal, sin mención de E1/E2.
+    assert.equal(await text('#mk-tipos label'), 'Pagado mayor que devengado (32 filas)');
+    assert.equal(await text('#mk-legend-pd'), 'Observaciones en este recorte: 32 filas con pagado mayor que devengado. Las observaciones por programa (devengado frente al vigente) todavía no se calculan.');
+    assert.equal(await page.locator('#mk-tipos input').count(), 1, 'tipos inactivos (E1/E2) no aparecen');
+    await open(desktop, 'real', { tipo: 'EMAEE', ejercicio: 2024, marcas: '1' });
+    await page.locator('#mk-legend summary').click();
+    assert.equal(await text('#mk-legend-pd'), 'Observaciones en este recorte: 0 filas con pagado mayor que devengado.');
+    assert.equal(await text('#mk-tipos label'), 'Pagado mayor que devengado (0 filas)');
+    await open(desktop, 'real', { tipo: 'EMAEE', ejercicio: 2024, marcas: '1' });
+    const vacio = await text('#detail-table .empty');
+    assert.match(vacio, /^No hay filas con marcas en este recorte \(EMAEE · 2024\)\./);
+    assert.doesNotMatch(vacio, /observaciones/i);
+    await open(desktop, 'real', { ejercicio: 2026, marcas: '1' });
+    assert.match(await text('#pg-info'), /de 22 /);
+    assert.equal(await page.locator('.mk[data-id=E1], .mk[data-id=E2]').count(), 0);
+  });
+
+  await check('PD real: cálculo y nota literales (docs y UI), «anomalía» una sola vez por detalle', async () => {
+    const docs = [...await notaDocs('criterios-observaciones.md'), ...await notaDocs('desvios.md')];
+    assert.equal(docs.length, 2);
+    for (const d of docs) assert.equal(d, NOTA_PD, 'nota de docs');
+    const muestra = [pd[0], pd[1]].map((m) => rows.find((r) => key(r) === m.clave));
+    muestra.push(pdReal.find((r) => r.ejercicio === 2026), pdReal.find((r) => r.tipo === 'EMAEE'));
+    for (const r of muestra) {
+      await open(desktop, 'real', { tipo: r.tipo, ejercicio: r.ejercicio, jur: r.jur_codigo, unidad: r.unidad, programa: r.programa, partida: r.partida_codigo });
+      const chip = page.locator(`#detail-table tr[data-row-key="${key(r)}"] + tr.marks-row .mk[data-id=PD]`);
+      await chip.locator('summary').click();
+      const det = chip.locator('.det');
+      const lineas = await det.locator('p').allInnerTexts();
+      assert.ok(lineas.map(clean).includes(`Cálculo: ${calculoPd(r)}`), `cálculo ${key(r)}: ${lineas}`);
+      assert.equal(clean(await det.locator('.nota').innerText()), NOTA_PD);
+      assert.equal(await det.locator('.nota').count(), 1);
+      const t = await det.innerText();
+      assert.equal((t.match(/anomal/gi) ?? []).length, 1, 'anomalía una vez');
+      assert.ok(!t.includes('Esto es una anomalía en los datos, no una acusación.Esto'), 'sin duplicar');
+      assert.equal(await det.locator(`a[href="${CRIT}#pagado-mayor-que-devengado"]`).count(), 1);
+      assert.ok(t.includes('¿Algo no coincide? Avisá en Issues'));
+    }
+    // Fuera de .det .nota no aparece «anomalía»
+    await open(desktop, 'real', { marcas: '1' });
+    await page.locator('#detail-table .mk summary').first().click();
+    const fuera = await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('.det .nota, script').forEach((n) => n.remove()); return c.textContent; });
+    assert.ok(!/anomal/i.test(fuera));
+    report.casos.pdTexto = { muestras: muestra.length };
+  });
+
+  await check('PD real: teclado (Tab, Enter, Espacio), foco en summary y sin re-render', async () => {
+    const r = rows.find((x) => key(x) === pd[0].clave);
+    await open(desktop, 'real', { programa: r.programa, partida: r.partida_codigo });
+    const summ = page.locator(`#detail-table tr[data-row-key="${key(r)}"] + tr.marks-row .mk[data-id=PD] summary`);
+    await summ.focus();
+    await page.evaluate(() => { window.__tbody = document.querySelector('#detail-table tbody'); window.__sum = document.activeElement; });
+    await page.keyboard.press('Enter');
+    assert.equal(await summ.evaluate((e) => e.parentElement.open), true);
+    await page.keyboard.press('Space');
+    assert.equal(await summ.evaluate((e) => e.parentElement.open), false);
+    await page.keyboard.press('Space');
+    assert.equal(await summ.evaluate((e) => e.parentElement.open), true);
+    assert.equal(await page.evaluate(() => document.activeElement === window.__sum && window.__tbody === document.querySelector('#detail-table tbody')), true);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => !!document.activeElement.closest('.det a')), true, 'Tab entra al enlace del detalle');
+  });
+
+  await check('PD real + E2 (fixture): programas 754 y 773 muestran PD y luego E2', async () => {
+    for (const m of pd) {
+      const r = rows.find((x) => key(x) === m.clave);
+      await open(desktop, 'realE2', { programa: r.programa, partida: '11' });
+      const ids = await page.locator(`#detail-table tr[data-row-key="${m.clave}"] + tr.marks-row .mk`).evaluateAll((e) => e.map((x) => x.dataset.id));
+      assert.deepEqual(ids, ['PD', 'E2'], r.programa);
+    }
+    await open(desktop, 'realE2', { marcas: '1' });
+    // Unión E2 ∪ PD en AC 2025, calculada desde los datos (filas, no claves).
+    const union = rows.filter((r) => r.tipo === 'AC' && r.ejercicio === 2025 && (e2Keys.has(progKey(r)) || pdRealKeys.has(key(r)))).length;
+    assert.match(await text('#mk-count'), new RegExp(`^${union} filas con observaciones \\(39 programas\\)`));
+    // PD + E2 activos: dos líneas separadas (filas por un lado, programas por otro), sin mezclar.
+    await page.locator('#mk-legend summary').click();
+    const pdN = pdReal.filter((r) => r.tipo === 'AC' && r.ejercicio === 2025).length;
+    assert.equal(await text('#mk-legend-pd'), `Observaciones en este recorte: ${pdN} filas con pagado mayor que devengado.`);
+    assert.match(await text('#mk-legend-count'), /^Observaciones de ejecución en este recorte: .*\(\d+ programas\)$/);
+    assert.notEqual(await text('#mk-legend-pd'), await text('#mk-legend-count'));
+    assert.equal(await text('#mk-tipos label:has([data-mk-tipo=PD])'), `Pagado mayor que devengado (${pdN} filas)`);
+    assert.match(await text('#mk-tipos label:has([data-mk-tipo=E2])'), /\(\d+ programas\)$/);
+  });
+
+  await check('PD real mobile 390×844 y 320×700: chip dentro de la tarjeta, sin overflow, contraste ≥ 4,5', async () => {
+    const r = rows.find((x) => key(x) === pd[0].clave);
+    for (const size of [mobile, [320, 700]]) {
+      await open(size, 'real', { programa: r.programa, partida: r.partida_codigo });
+      const card = page.locator(`#detail-cards li.card[data-row-key="${key(r)}"]`);
+      const chip = card.locator('.mk[data-id=PD]');
+      await chip.locator('summary').click();
+      const m = await page.evaluate((k) => {
+        const c = document.querySelector(`#detail-cards li.card[data-row-key="${k}"]`), ch = c.querySelector('.mk');
+        const cr = c.getBoundingClientRect(), hr = ch.getBoundingClientRect();
+        const col = (el) => { const cs = getComputedStyle(el); let bg = cs.backgroundColor, n = el; while (/rgba\(.*, 0\)|transparent/.test(bg) && n.parentElement) { n = n.parentElement; bg = getComputedStyle(n).backgroundColor; } return [cs.color, bg]; };
+        return {
+          dentro: c.contains(ch), right: hr.right, cardRight: cr.right, left: hr.left, cardLeft: cr.left,
+          overflow: document.documentElement.scrollWidth - innerWidth, viewport: [innerWidth, innerHeight],
+          cardBox: [cr.left, cr.right, cr.top, cr.bottom], chipBox: [hr.left, hr.right, hr.top, hr.bottom],
+          sumAlto: ch.querySelector('summary').getBoundingClientRect().height, notaAlto: ch.querySelector('.det .nota').getBoundingClientRect().height,
+          sum: col(ch.querySelector('summary')), nota: col(ch.querySelector('.det .nota')), calc: col(ch.querySelector('.det p:nth-child(3)')),
+        };
+      }, key(r));
+      assert.ok(m.dentro && m.right <= m.cardRight + 0.5 && m.left >= m.cardLeft - 0.5, `chip fuera de la tarjeta ${JSON.stringify(m)}`);
+      assert.ok(m.overflow <= 0, `overflow ${m.overflow}`);
+      for (const k of ['sum', 'nota', 'calc']) assert.ok(contrast(m[k][0], m[k][1]) >= 4.5, `contraste ${k} ${size[0]}`);
+      const det = await chip.locator('.det').boundingBox();
+      assert.ok(det.x + det.width <= size[0] + 0.5);
+      report.casos[`pdMobile-${size[0]}`] = {
+        viewport: m.viewport, contains: m.dentro, overflow: m.overflow, cardBox: m.cardBox, chipBox: m.chipBox,
+        detRight: det.x + det.width, sumAlto: m.sumAlto, notaAlto: m.notaAlto,
+        contraste: Object.fromEntries(['sum', 'nota', 'calc'].map((k) => [k, Number(contrast(m[k][0], m[k][1]).toFixed(2))])),
+      };
     }
   });
 

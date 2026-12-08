@@ -1,6 +1,6 @@
 # Criterios de observaciones y marcas de dato
 
-Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). Esta documentación no implementa marcas ni modifica la web o los datos.
+Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). `PD` se publica en Detalle; E1 y E2 siguen como contrato documental, sin cálculo publicado.
 
 ## Alcance y cálculo común
 

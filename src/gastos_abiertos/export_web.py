@@ -16,6 +16,31 @@ def codigo_y_nombre(valor):
         raise ValueError(f"No se puede interpretar como código y nombre: {valor!r}")
     return (codigo, nombre) if separador else ("", valor)
 
+
+def _pesos(centavos):
+    pesos, resto = divmod(abs(centavos), 100)
+    signo = "-" if centavos < 0 else ""
+    return f"{signo}$ {pesos:,}".replace(",", ".") + f",{resto:02d}"
+
+def _marcas_pd(filas):
+    marcas = []
+    for fila in filas:
+        (tipo, ejercicio, fecha, jur, _, unidad, programa, partida, _, _, _,
+         devengado, pagado, finalidad_cod, _, funcion_cod, _) = fila
+        if pagado is None or devengado is None or pagado <= devengado:
+            continue
+        clave = "|".join(str(v) if v is not None else "" for v in
+                         (tipo, ejercicio, jur, unidad, programa, partida, finalidad_cod, funcion_cod))
+        anio, mes, dia = fecha.split("-")
+        marcas.append({
+            "id": "PD",
+            "alcance": "fila",
+            "clave": clave,
+            "calculo": (f"Pagado {_pesos(pagado)} − devengado {_pesos(devengado)} = "
+                        f"{_pesos(pagado - devengado)} · corte {dia}/{mes}/{anio}"),
+        })
+    return marcas
+
 def export(db="data/processed/gastos.duckdb", out="web/data"):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     c = duckdb.connect(db, read_only=True)
@@ -64,8 +89,7 @@ def export(db="data/processed/gastos.duckdb", out="web/data"):
     }
     (out / "gastos.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    # La capa compartida no calcula ni publica observaciones todavía.
-    marcas = {"version": 1, "tipos_activos": [], "marcas": []}
+    marcas = {"version": 1, "tipos_activos": ["PD"], "marcas": _marcas_pd(filas)}
     (out / "marcas.json").write_text(json.dumps(marcas, ensure_ascii=False, indent=1))
     return len(rows)
 
