@@ -16,6 +16,12 @@ Los nombres internos E1/E2 no son etiquetas de UI. Los chips no usan «sobreejec
 
 En `web/data/marcas.json`, el campo `calculo` contiene solo la explicación del cálculo: **NO incluye** la nota «Esto es una anomalía en los datos, no una acusación.». La UI agrega esa nota una sola vez, en una línea separada del detalle. Los textos completos de E1/E2 de abajo describen el detalle compuesto, no el contenido literal de `calculo`.
 
+La `clave` de una marca con `alcance: "fila"` coincide con `data-row-key` de Detalle:
+`tipo|ejercicio|jur_codigo|unidad|programa|partida_codigo|finalidad_cod|funcion_cod`.
+Las dos dimensiones finales usan **códigos**, no nombres: una misma función puede aparecer bajo distintas finalidades y el nombre de la función sin código varía entre cortes. La clave anterior, sin esas dimensiones, confundía líneas legítimas del archivo de origen; se conservan todas, sin sumarlas ni deduplicarlas. Nunca se usa el índice del array: cambia con el orden de inserción y no identifica la fila de forma estable.
+
+`gastos.json` publica `finalidad_cod` / `finalidad` y `funcion_cod` / `funcion` como código y nombre por separado. El código es el texto anterior a « - ». Tanto `None - (en blanco)` como `None - None` se representan con código `""` y nombre `(en blanco)`. La clave de programa no cambia (`tipo|ejercicio|jur_codigo|programa`). El contrato conserva `version: 1`; sin tipos activos, `marcas.json` sigue siendo `{"version":1,"tipos_activos":[],"marcas":[]}` y no publica observaciones.
+
 El separador entre alcance y etiqueta del chip es «·», tanto para Programa como para Fila. El detalle de una marca de programa muestra «Programa completo: N filas de la jurisdicción …»: N cuenta todas las filas del programa, no códigos de partida distintos, y no cambia con los filtros de Unidad ni de Partida.
 
 ## E1

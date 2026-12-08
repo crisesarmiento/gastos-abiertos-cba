@@ -348,7 +348,10 @@
     if (m == null || v == null || v === 0n) return '—';
     return nfPct.format(ratio(m, v)); // float solo para mostrar el porcentaje
   }
-  function rowKey(r) { return [r.t, r.y, r.jc, r.u, r.p, r.pc].join('|'); }
+  // Clave única de fila (#23): códigos, no nombres, y nunca el índice del array.
+  function rowKey(r) { return [r.t, r.y, r.jc, r.u, r.p, r.pc, r.fc, r.nc].join('|'); }
+  // «código · nombre»; sin código queda solo el nombre.
+  function codeName(c, n) { return c && n ? c + ' · ' + n : (c || n); }
   // Nombre crudo opcional (contrato para #9): se ve solo si viene en los datos y difiere del mostrado.
   var RAW = { jn: ['jnr', 'jn'], u: ['ur', 'u'], p: ['pr', 'p'], pn: ['pnr', 'pn'] };
   function rawName(r, k) {
@@ -538,16 +541,19 @@
     { k: 'u', label: 'Unidad', get: function (r) { return r.u; } },
     { k: 'p', label: 'Programa', get: function (r) { return r.p; } },
     { k: 'pn', label: 'Partida', get: function (r) { return r.pc + ' · ' + r.pn; } },
+    { k: 'fi', label: 'Finalidad', get: function (r) { return codeName(r.fc, r.fn); } },
+    { k: 'fu', label: 'Función', get: function (r) { return codeName(r.nc, r.nn); } },
     { k: 'v', label: 'Presupuesto vigente', num: true },
     { k: 'c', label: 'Compromiso', num: true },
     { k: 'd', label: 'Devengado', num: true },
     { k: 'g', label: 'Pagado', num: true }
   ];
+  var NTXT = 6; // columnas de texto: jurisdicción, unidad, programa, partida, finalidad, función
   function colByKey(k) { return COLS.filter(function (c) { return c.k === k; })[0]; }
-  // Columnas visibles: 4 de texto + métrica activa + % del vigente; con «Ver todas», las cuatro etapas.
+  // Columnas visibles: 6 de texto + métrica activa + % del vigente; con «Ver todas», las cuatro etapas.
   function visibleCols() {
     var f = METRICS[state.metric].f, all = state.detailAll;
-    var cols = COLS.slice(0, 4).concat(all ? COLS.slice(4) : [colByKey(f)]);
+    var cols = COLS.slice(0, NTXT).concat(all ? COLS.slice(NTXT) : [colByKey(f)]);
     if (state.metric !== 'vigente') cols.push({ k: 'pct', label: METRICS[state.metric].label + ' / vigente', num: true, pct: true });
     return cols;
   }
@@ -608,12 +614,12 @@
         return '<td class="num' + (nd ? ' nd' : '') + (c.k === f ? ' detail-amount' : '') + '"' + title + '>' + esc(t) + '</td>';
       }).join('');
       var chips = plan && plan.marks.get(r);
-      return '<tr class="' + (i % 2 ? 'alt' : '') + '" data-row-key="' + esc(rowKey(r)) + '">' + cells + '</tr>' +
+      return '<tr class="' + (i % 2 ? 'alt' : '') + '" data-rk="' + esc(rowKey(r)) + '">' + cells + '</tr>' +
         (chips ? '<tr class="marks-row"><td colspan="' + cols.length + '"><div class="marks-wrap">' + mkList(chips) + '</div></td></tr>' : '');
     }).join('');
 
-    var foot = '<tr><th scope="row" colspan="4">Total de ' + nf0.format(rows.length) + ' filas filtradas (todas las páginas)</th>' +
-      cols.slice(4).map(function (c) {
+    var foot = '<tr><th scope="row" colspan="' + NTXT + '">Total de ' + nf0.format(rows.length) + ' filas filtradas (todas las páginas)</th>' +
+      cols.slice(NTXT).map(function (c) {
         if (c.pct) {
           var tm = sum(rows, f), tv = sum(rows, 'v');
           return '<td class="num">' + esc(tm == null || !tv ? '—' : nfPct.format(ratio(tm, tv))) + '</td>';
@@ -641,13 +647,15 @@
       }).join(' · ');
       var ratioHtml = state.metric === 'vigente' ? '' :
         '<p class="card-ratio"><span class="detail-ratio">' + esc(pctText(r, f)) + '</span> <span>del vigente</span></p>';
-      var list = all ? '<dl class="card-all">' + COLS.slice(4).map(function (c) {
+      var list = all ? '<dl class="card-all">' + COLS.slice(NTXT).map(function (c) {
         var t = amountText(r, c.k, true);
         return '<div' + (c.k === f ? ' class="is-active"' : '') + '><dt>' + esc(c.label) + '</dt><dd class="' + ((t === 'n/d' || t === 's/d') ? 'nd' : '') + '">' + esc(t) + '</dd></div>';
       }).join('') + '</dl>' : '';
-      return '<li class="card" data-row-key="' + esc(rowKey(r)) + '">' +
+      return '<li class="card" data-rk="' + esc(rowKey(r)) + '">' +
         '<h3 class="card-title">' + esc(r.p) + '</h3>' + (all ? rawLine(r, 'p') : '') +
         '<p class="card-sub">' + sub + '</p>' +
+        '<p class="card-fn"><span class="card-part" data-field="fi"><strong>Finalidad:</strong> ' + esc(COLS[4].get(r)) + '</span> · ' +
+        '<span class="card-part" data-field="fu"><strong>Función:</strong> ' + esc(COLS[5].get(r)) + '</span></p>' +
         '<p class="card-metric"><span class="card-label">' + esc(metricLabel) + '</span> <span class="detail-amount' + ((amt === 'n/d' || amt === 's/d') ? ' nd' : '') + '">' + esc(amt) + '</span>' + why + '</p>' +
         ratioHtml + list +
         '<div class="marks-slot">' + (plan && plan.marks.get(r) ? mkList(plan.marks.get(r)) : '') + '</div></li>';
@@ -662,8 +670,21 @@
     $('pg-info').textContent = 'Filas ' + nf0.format(from) + '–' + nf0.format(Math.min(sorted.length, (state.page + 1) * state.pageSize)) + ' de ' + nf0.format(sorted.length) + ' · página ' + (state.page + 1) + ' de ' + pages;
     $('pg-prev').disabled = state.page === 0;
     $('pg-next').disabled = state.page >= pages - 1;
+    syncRowKeys();
     try { mkSync(plan); } catch (e) { /* la capa nunca bloquea Detalle */ }
   }
+  // data-row-key único en todo el DOM (#23): tabla y tarjetas se renderizan juntas, pero la clave
+  // pública vive solo en la vista activa (tarjetas por debajo de 900 px). Se actualiza al cruzar el corte, sin re-render.
+  var CARDS_MQ = window.matchMedia('(max-width: 899px)');
+  function syncRowKeys() {
+    var cards = CARDS_MQ.matches;
+    Array.prototype.forEach.call(document.querySelectorAll('#detail-table tbody tr[data-rk], #detail-cards > li[data-rk]'), function (el) {
+      var inCards = el.tagName === 'LI';
+      if (inCards === cards) el.setAttribute('data-row-key', el.getAttribute('data-rk'));
+      else el.removeAttribute('data-row-key');
+    });
+  }
+  if (CARDS_MQ.addEventListener) CARDS_MQ.addEventListener('change', syncRowKeys); else if (CARDS_MQ.addListener) CARDS_MQ.addListener(syncRowKeys);
   function scrollDetailIntoView() {
     var el = $('detail-scroll').offsetParent ? $('detail-scroll') : $('detail-cards');
     el.scrollIntoView({ block: 'nearest' });
@@ -785,11 +806,14 @@
     cols.forEach(function (c, i) { idx[c] = i; });
     // Columnas opcionales con el nombre crudo de la fuente (hoy no existen en gastos.json). Ver contrato para #9.
     var raw = function (f, name) { return idx[name] == null ? null : f[idx[name]]; };
+    // Finalidad y función (#23): código y nombre. Sin código = '' (el nombre sigue, p. ej. «(en blanco)»).
+    var txt = function (f, name) { var v = raw(f, name); return v == null ? '' : String(v); };
     DATA = res[0].filas.map(function (f) {
       return {
         jnr: raw(f, 'jur_nombre_crudo'), ur: raw(f, 'unidad_crudo'), pr: raw(f, 'programa_crudo'), pnr: raw(f, 'partida_nombre_crudo'),
         t: f[idx.tipo], y: f[idx.ejercicio], corte: f[idx.fecha_corte], jc: f[idx.jur_codigo], jn: f[idx.jur_nombre],
         u: f[idx.unidad], p: f[idx.programa], pc: f[idx.partida_codigo], pn: f[idx.partida_nombre],
+        fc: txt(f, 'finalidad_cod'), fn: txt(f, 'finalidad'), nc: txt(f, 'funcion_cod'), nn: txt(f, 'funcion'),
         v: toCents(f[idx.presupuesto_vigente]), c: toCents(f[idx.compromiso]), d: toCents(f[idx.devengado]), g: toCents(f[idx.pagado])
       };
     });

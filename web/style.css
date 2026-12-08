@@ -163,7 +163,7 @@ thead th button { all: unset; cursor: pointer; display: inline-flex; gap: .35rem
 thead th button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 thead th .arrow { color: var(--gold); min-width: .8em; }
 /* Detalle: por defecto entra en el ancho disponible (el texto se parte); «Ver todas» scrollea y deja fija la Jurisdicción. */
-#detail-table td:nth-child(-n+4) { overflow-wrap: anywhere; }
+#detail-table td:nth-child(-n+6) { overflow-wrap: anywhere; }
 #detail-table thead th { white-space: normal; }
 #detail-table caption { white-space: normal; overflow-wrap: anywhere; }
 #detail-table tbody tr { background: #fff; }
@@ -174,18 +174,20 @@ thead th .arrow { color: var(--gold); min-width: .8em; }
 #detail-table thead th:first-child { z-index: 2; }
 #detail-table td .raw, .card .raw { display: block; margin-top: .15rem; font-weight: 400; font-size: .78rem; color: var(--ink-soft); }
 /* Sin «Ver todas»: diseño fijo para que nunca haya scroll horizontal, a cualquier ancho desde 900 px.
-   Texto 60 % (15/14/17/14) y montos/% reparten el resto; si un monto no entra, se parte en lugar de recortarse. */
+   Texto 69 % (12/11/13/11/11/11) y montos/% reparten el resto; si un monto no entra, se parte en lugar de recortarse. */
 #detail-table:not(.is-all) { table-layout: fixed; width: 100%; font-size: .84rem; }
 #detail-table:not(.is-all) th, #detail-table:not(.is-all) td { padding-inline: .45rem; overflow-wrap: anywhere; }
 #detail-table:not(.is-all) td.num, #detail-table:not(.is-all) th.num { white-space: normal; }
 #detail-table:not(.is-all) thead th { overflow-wrap: anywhere; }
 #detail-table:not(.is-all) thead th button { min-width: 0; max-width: 100%; text-align: left; }
-#detail-table:not(.is-all) thead th:nth-child(1) { width: 15%; }
-#detail-table:not(.is-all) thead th:nth-child(2) { width: 14%; }
-#detail-table:not(.is-all) thead th:nth-child(3) { width: 17%; }
-#detail-table:not(.is-all) thead th:nth-child(4) { width: 14%; }
-#detail-table.is-all { min-width: 1500px; }
-#detail-table.is-all td:nth-child(-n+4) { min-width: 11rem; }
+#detail-table:not(.is-all) thead th:nth-child(1) { width: 12%; }
+#detail-table:not(.is-all) thead th:nth-child(2) { width: 11%; }
+#detail-table:not(.is-all) thead th:nth-child(3) { width: 13%; }
+#detail-table:not(.is-all) thead th:nth-child(4) { width: 11%; }
+#detail-table:not(.is-all) thead th:nth-child(5) { width: 11%; }
+#detail-table:not(.is-all) thead th:nth-child(6) { width: 11%; }
+#detail-table.is-all { min-width: 1900px; }
+#detail-table.is-all td:nth-child(-n+6) { min-width: 11rem; }
 #detail-table.is-all td:nth-child(3) { min-width: 14rem; }
 #detail-table td.detail-amount { font-weight: 700; }
 #detail-table tbody tr.marks-row td { background: var(--paper-2); font-size: .82rem; }
@@ -198,6 +200,7 @@ thead th .arrow { color: var(--gold); min-width: .8em; }
 .card { min-width: 0; padding: .8rem .9rem; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--ink); overflow-wrap: anywhere; }
 .card-title { margin: 0 0 .2rem; font: 700 1rem/1.3 var(--serif); }
 .card-sub { margin: 0 0 .5rem; font-size: .85rem; color: var(--ink-soft); }
+.card-fn { margin: 0 0 .5rem; font-size: .85rem; color: var(--ink-soft); }
 .card-metric { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
 .card-label { font: 700 .72rem/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); flex: 1 0 100%; }
 .card .detail-amount { font: 700 1.7rem/1.2 var(--serif); font-variant-numeric: tabular-nums; }

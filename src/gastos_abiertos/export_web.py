@@ -3,16 +3,25 @@ import json
 from pathlib import Path
 import duckdb
 
+def codigo_y_nombre(valor):
+    # Los dos rótulos de origen sin código se exportan con el mismo nombre.
+    if valor in (None, "None - (en blanco)", "None - None"):
+        return "", "(en blanco)"
+    codigo, nombre = valor.split(" - ", 1)
+    return codigo, nombre
+
 def export(db="data/processed/gastos.duckdb", out="web/data"):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     c = duckdb.connect(db, read_only=True)
     rows = c.execute("""
       SELECT a.tipo, a.ejercicio, a.fecha_corte, a.jurisdiccion_codigo, j.nombre, a.unidad, a.programa, a.partida_principal,
-             p.nombre, a.presupuesto_vigente, a.compromiso, a.devengado, a.pagado
+             p.nombre, a.presupuesto_vigente, a.compromiso, a.devengado, a.pagado, a.finalidad, a.funcion
       FROM v_agregado_ultimo_corte a
       LEFT JOIN dim_jurisdiccion j ON j.ejercicio=a.ejercicio AND j.codigo=a.jurisdiccion_codigo AND j.tipo=a.tipo
       LEFT JOIN dim_partida p ON p.ejercicio=a.ejercicio AND p.codigo=a.partida_principal
-      ORDER BY 1,2,4,6,7,8""").fetchall()
+      ORDER BY a.tipo, a.ejercicio, a.fecha_corte, a.jurisdiccion_codigo, a.unidad, a.programa, a.partida_principal,
+               a.finalidad, a.funcion, j.nombre, p.nombre, a.presupuesto_vigente, a.compromiso, a.devengado, a.pagado
+    """).fetchall()
     corridas_por_corte = c.execute("""
       SELECT tipo, ejercicio,
              list(DISTINCT corrida_id ORDER BY corrida_id) FILTER (WHERE corrida_id IS NOT NULL)
@@ -21,13 +30,17 @@ def export(db="data/processed/gastos.duckdb", out="web/data"):
       ORDER BY tipo, ejercicio""").fetchall()
     c.close()
     cols = ["tipo", "ejercicio", "fecha_corte", "jur_codigo", "jur_nombre", "unidad", "programa", "partida_codigo",
-            "partida_nombre", "presupuesto_vigente", "compromiso", "devengado", "pagado"]
+            "partida_nombre", "presupuesto_vigente", "compromiso", "devengado", "pagado",
+            "finalidad_cod", "finalidad", "funcion_cod", "funcion"]
     def cell(v):
         # Decimal -> centavos enteros (sin floats); fechas ISO
         if hasattr(v, "as_tuple"):
             return int(v.scaleb(2).to_integral_value())
         return v.isoformat() if hasattr(v, "isoformat") else v
-    data = {"unidad_monto": "centavos", "columnas": cols, "filas": [[cell(v) for v in r] for r in rows]}
+    filas = []
+    for *valores, finalidad, funcion in rows:
+        filas.append([*map(cell, valores), *codigo_y_nombre(finalidad), *codigo_y_nombre(funcion)])
+    data = {"unidad_monto": "centavos", "columnas": cols, "filas": filas}
     cortes = {f"{r[0]}-{r[1]}": r[2].isoformat() for r in rows}
     corridas = {f"{tipo}-{ejercicio}": ids[0] if ids and len(ids) == 1 else ids or []
                 for tipo, ejercicio, ids in corridas_por_corte}
