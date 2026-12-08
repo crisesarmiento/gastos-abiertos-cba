@@ -37,9 +37,10 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
 
 ## Límites de las observaciones
 
-Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). `PD` y E1 se publican en Detalle; E2 sigue como contrato documental, sin cálculo publicado.
+Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). `PD`, E1 y E2 se publican en Detalle.
 
 - **Vigente negativo:** queda fuera de E1/E2 y no se marca como observación de ejecución. La regla se conserva aunque el CSV actual no tenga filas con `presupuesto_vigente < 0`.
+- Si un programa tiene alguna partida sin vigente o sin devengado en el archivo oficial, no se evalúa por programa. Con estos archivos: 0 programas.
 - **Cortes que no son de cierre (`mes ≠ 12`):** no se marcan E1 ni E2, incluido el corte de junio de 2026. La comparación es por programa, no por partida; `PD` sí admite cualquier mes.
 - **Crédito original (E3):** `hecho_agregado.csv` no tiene esa columna. «Vigente vs original» queda como pedido de datos, no como criterio activo.
 - **Publicidad:** solo hay `partida_principal`, no subpartidas; estos datos no permiten identificarla.
