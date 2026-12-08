@@ -27,6 +27,8 @@ Finalidad y función se muestran tal como vienen en la fuente, sin completar ni 
 
 El separador entre alcance y etiqueta del chip es «·», tanto para Programa como para Fila. El detalle de una marca de programa muestra «Programa completo: N filas de la jurisdicción …»: N cuenta todas las filas del programa, no códigos de partida distintos, y no cambia con los filtros de Unidad ni de Partida.
 
+La línea de Fuente de PD, E1 y E2 usa `Fuente: <archivo> · Portal de Transparencia`, separada del cálculo y de la nota. El enlace lleva al Portal de Transparencia; el punto final del cálculo no es el separador de esta línea.
+
 ## E1
 
 Regla: `devengado > presupuesto_vigente`, en centavos, al grano de programa y solo en cierres definidos arriba.
@@ -65,6 +67,8 @@ Si el devengado es positivo pero no llega al 0,1 % del vigente, el texto dice «
 
 `PD` es una **marca de dato**, no una observación de ejecución. Regla: `pagado > devengado` en la misma fila y corte, comparación **estricta por centavo**, en cualquier mes (también 2026). No tiene tolerancia por monto o porcentaje ni se agrega por programa.
 
+Si la fila no tiene pagado o devengado en el archivo oficial, no se marca (sin dato ≠ cero).
+
 Chip: «Fila · Pagado mayor que devengado».
 
 Línea de cálculo del detalle, separada de la nota, con centavos exactos y formato es-AR:
@@ -77,21 +81,21 @@ Nota literal, en otra línea del detalle, no en el chip ni en la leyenda:
 
 La [nota de límites](desvios.md#pagado-mayor-que-devengado) conserva la misma ancla en `docs/desvios.md`.
 
-## Enlaces y trazabilidad: propuesta de `corrida_id`
+## Enlaces y trazabilidad de `corrida_id`
 
 `corrida_id` ya existe en `data/processed/hecho_agregado.csv`: identifica el archivo oficial de origen de cada fila, con formato `{stem-del-zip}::{nombre-del-xlsx}` (`ZIP::xlsx`), construido por `ingest.py`. No identifica una exportación web ni es un hash nuevo. `docs/schema.sql` define además `meta_corrida` con `corrida_id`, `fuente`, `url`, `fecha_utc`, `filas`, `sha256` y `notas`.
 
-**Propuesta para revisión de Cabildo y Lead:** reutilizar ese identificador de fuente. El contrato propuesto para #14 y las marcas es que `export_web` publique en `web/data/meta.json` el o los `corrida_id` de los últimos cortes por tipo y ejercicio que muestra la web, con la correspondencia necesaria para enlazar al archivo de origen de cada marca. El detalle «Fuente: <archivo>» y el enlace al archivo de la corrida deben resolver esa procedencia, no inventar una URL a partir del identificador.
+`export_web` reutiliza ese identificador en `web/data/meta.json`: `corridas` asocia cada `tipo-ejercicio` con el `corrida_id` del último corte, o con una lista si hay más de uno (lista vacía si no está informado). La UI muestra en Fuente el nombre del XLSX, después de `::`; si hay varios, los separa con `; `. No inventa una URL a partir del identificador: el enlace actual lleva a `meta.fuente`, la página de ejecuciones presupuestarias del Portal, no directamente al archivo.
 
-Hoy `meta.json` solo publica `cortes`, `fuente`, `atribucion` y `notas`; ni ese archivo ni `gastos.json` publican `corrida_id`. Esta PR no cambia `export_web.py`, `meta.json` ni código: deja la propuesta explícita para revisión, no la presenta como implementada.
+`meta.json` publica `cortes`, `corridas`, `fuente`, `atribucion` y `notas`. `gastos.json` no publica `corrida_id` por fila. Si falta la correspondencia en `meta.corridas`, el detalle muestra «archivo de la corrida no informado».
 
-Cada marca de la UI debe enlazar al criterio y al archivo de la corrida. GitHub Pages publica solo `web/`: los enlaces al criterio serán estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
+Cada marca de la UI debe enlazar al criterio y al archivo de la corrida; el enlace directo al archivo sigue pendiente frente al enlace actual al Portal descrito arriba. GitHub Pages publica solo `web/`: los enlaces al criterio son estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
 
 - E1: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e1
 - E2: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e2
 - `PD`: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#pagado-mayor-que-devengado
 
-Las PRs de UI verifican después del merge que el `href` devuelve 200. Esta PR debe mergearse antes de #14 para que ese enlace no nazca roto. Cada detalle llevará el texto acordado «¿Algo no coincide? Avisá en Issues»; esta PR no implementa la UI.
+Las PRs de UI verifican después del merge que el `href` devuelve 200. Cada detalle muestra el texto acordado «¿Algo no coincide? Avisá en Issues».
 
 ## Conteos por vista y reproducción
 
@@ -133,7 +137,7 @@ print("E2 filas", sorted(collections.Counter((k[0], k[1]) for k, rs, _ in e2 for
 print("E2 maximo exacto", max(p for _, _, p in e2), "floor 1 dec", (max(p for _, _, p in e2) * 10).to_integral_value(rounding="ROUND_FLOOR") / 10)
 ult = {}
 for r in R: ult[(r["tipo"], r["ejercicio"])] = max(ult.get((r["tipo"], r["ejercicio"]), ""), r["fecha_corte"])
-pd = [r for r in R if r["fecha_corte"] == ult[(r["tipo"], r["ejercicio"])] and d(r["pagado"]) > d(r["devengado"])]
+pd = [r for r in R if r["fecha_corte"] == ult[(r["tipo"], r["ejercicio"])] and r["pagado"] and r["devengado"] and d(r["pagado"]) > d(r["devengado"])]
 dif = [d(r["pagado"]) - d(r["devengado"]) for r in pd]
 print("PD", sorted(collections.Counter((r["tipo"], r["ejercicio"]) for r in pd).items()), "max", max(dif), "en 0,01:", sum(x == D("0.01") for x in dif))
 print("vigente negativo", sum(d(r["presupuesto_vigente"]) < 0 for r in R))
