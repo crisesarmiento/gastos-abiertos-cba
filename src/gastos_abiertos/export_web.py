@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import duckdb
 
+umbral_e2 = 50
+
 def codigo_y_nombre(valor):
     if valor is None:
         return "", "(en blanco)"
@@ -76,6 +78,41 @@ def _marcas_e1(filas):
         marcas.append(marca)
     return marcas
 
+def _marcas_e2(filas):
+    # El export ya trae solo el último corte por tipo y ejercicio, en centavos.
+    programas = {}
+    for tipo, ejercicio, fecha, jur, _, _, programa, _, _, vigente, _, devengado, *_ in filas:
+        if fecha[5:7] != "12":
+            continue
+        clave = (tipo, ejercicio, jur, programa)
+        if vigente is None or devengado is None:
+            programas[clave] = None  # Una sola partida sin dato invalida el programa.
+            continue
+        totales = programas.setdefault(clave, [0, 0])
+        if totales is not None:
+            totales[0] += vigente
+            totales[1] += devengado
+
+    marcas = []
+    for clave, totales in programas.items():
+        if totales is None:
+            continue
+        vigente, devengado = totales
+        if vigente <= 0 or devengado * 100 >= vigente * umbral_e2:
+            continue
+        decimas = devengado * 1000 // vigente
+        entero, decimal = divmod(abs(decimas), 10)
+        signo = "-" if decimas < 0 else ""
+        porcentaje = "menos del 0,1 %" if decimas == 0 and devengado else f"el {signo}{entero},{decimal} %"
+        marcas.append({
+            "id": "E2",
+            "alcance": "programa",
+            "clave": "|".join(str(v) if v is not None else "" for v in clave),
+            "calculo": (f"Al cierre de {clave[1]}, este programa devengó {porcentaje} de su presupuesto "
+                        f"vigente ({_pesos(devengado)} de {_pesos(vigente)}). El criterio marca menos del {umbral_e2} %."),
+        })
+    return marcas
+
 def export(db="data/processed/gastos.duckdb", out="web/data"):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     c = duckdb.connect(db, read_only=True)
@@ -124,7 +161,12 @@ def export(db="data/processed/gastos.duckdb", out="web/data"):
     }
     (out / "gastos.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    marcas = {"version": 1, "tipos_activos": ["PD", "E1"], "marcas": _marcas_pd(filas) + _marcas_e1(filas)}
+    marcas = {
+        "version": 1,
+        "tipos_activos": ["PD", "E1", "E2"],
+        "umbral_e2": umbral_e2,
+        "marcas": _marcas_pd(filas) + _marcas_e1(filas) + _marcas_e2(filas),
+    }
     (out / "marcas.json").write_text(json.dumps(marcas, ensure_ascii=False, indent=1))
     return len(rows)
 

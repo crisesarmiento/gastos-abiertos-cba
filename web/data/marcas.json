@@ -2,8 +2,10 @@
  "version": 1,
  "tipos_activos": [
   "PD",
-  "E1"
+  "E1",
+  "E2"
  ],
+ "umbral_e2": 50,
  "marcas": [
   {
    "id": "PD",
@@ -442,6 +444,600 @@
    "alcance": "fila",
    "clave": "EMAEE|2025|865|184 - Ceprocor|996 - Proyectos Estratégicos De Investigación, Desarrollo E Innovación|11|30000|30500",
    "calculo": "Pagado $ 5.234.063,30 − devengado $ 5.234.063,29 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|109|557 - Fondo De Asistencia Ambiental De Cuencas - Ley 10.941",
+   "calculo": "Al cierre de 2024, este programa devengó el 15,3 % de su presupuesto vigente ($ 130.208.590,32 de $ 850.834.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|109|560 - (C.E) Fondo Para La Gestión De Residuos Sólidos Urbanos Ley N° 9088 - Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 15,2 % de su presupuesto vigente ($ 14.703.800,01 de $ 96.676.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|109|561 - Ordenamiento De Bosques Nativos",
+   "calculo": "Al cierre de 2024, este programa devengó el 6,3 % de su presupuesto vigente ($ 122.794.376,68 de $ 1.939.450.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|109|569 - Fondo De Protección Ambiental Provincial (Fopap) - Ley 10208",
+   "calculo": "Al cierre de 2024, este programa devengó el 39,7 % de su presupuesto vigente ($ 58.175.843,89 de $ 146.200.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|110|772 - (C.E) Partidos Políticos- Ley 9572 - Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 64.821.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|113|132 - Información Pública",
+   "calculo": "Al cierre de 2024, este programa devengó el 39,1 % de su presupuesto vigente ($ 5.574.182.771,73 de $ 14.246.505.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|115|606 - Fondo Compensador Del Transporte Ley 9832",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 2.649.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|115|611 - Asistencia Al Transporte Público",
+   "calculo": "Al cierre de 2024, este programa devengó el 41,6 % de su presupuesto vigente ($ 14.524.106.488,13 de $ 34.872.061.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|115|168 - Innovación Y Modernización De Municipios Y Comunas",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 551.401.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|115|169 - Innovación Y Modernización - Inspección De Personas Jurídicas",
+   "calculo": "Al cierre de 2024, este programa devengó el 46,4 % de su presupuesto vigente ($ 230.148.245,22 de $ 495.738.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|115|171 - Idecor - Infraestructura De Datos Espaciales De La Provincia De Córdoba",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 200.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|125|257 - Programas Agropecuarios Financiados Con Recursos Nacionales",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 503.367.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|351 - (C.E.) Fondos Caducos De Quiebras - Cuenta Especial Ley Nº 9268",
+   "calculo": "Al cierre de 2024, este programa devengó el 28,0 % de su presupuesto vigente ($ 16.036.998,34 de $ 57.160.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|353 - Infraestructura Escuelas",
+   "calculo": "Al cierre de 2024, este programa devengó el 5,4 % de su presupuesto vigente ($ 362.773.489,50 de $ 6.697.387.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|368 - Mejora Continua De La Calidad De La Educación Técnico Profesional (Inet)",
+   "calculo": "Al cierre de 2024, este programa devengó el 13,0 % de su presupuesto vigente ($ 207.058.986,82 de $ 1.590.735.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|371 - Programa Provincial De Formación Docente (Infod)",
+   "calculo": "Al cierre de 2024, este programa devengó el 18,6 % de su presupuesto vigente ($ 40.500.482,38 de $ 217.390.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|378 - Programa De Reparación, Ampliación Y Construcción De Escuelas",
+   "calculo": "Al cierre de 2024, este programa devengó el 39,7 % de su presupuesto vigente ($ 6.604.306.914,05 de $ 16.596.792.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|135|385 - Conectar Igualdad",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 112.611.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|140|415 - (C.E.) Mediación Extrajudicial - Cuenta Especial Ley 10.543",
+   "calculo": "Al cierre de 2024, este programa devengó el 44,7 % de su presupuesto vigente ($ 15.299.561,99 de $ 34.169.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|140|761 - (C.E) Comisión Provincial De Tránsito Y Seguridad Vial - Cuenta Especial Ley 8560",
+   "calculo": "Al cierre de 2024, este programa devengó menos del 0,1 % de su presupuesto vigente ($ 417.797,20 de $ 433.374.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|145|451 - Actividades De Fiscalización, Evaluación Y Registro - Ley 6222 Y Modificatorias",
+   "calculo": "Al cierre de 2024, este programa devengó el 37,6 % de su presupuesto vigente ($ 78.539.174,11 de $ 208.822.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|145|463 - Programas Nacionales Varios",
+   "calculo": "Al cierre de 2024, este programa devengó el 46,2 % de su presupuesto vigente ($ 202.522.653,64 de $ 437.755.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|145|470 - Desarrollo De Infraestructura Y Equipamiento Hospitalario",
+   "calculo": "Al cierre de 2024, este programa devengó el 45,6 % de su presupuesto vigente ($ 9.712.989.288,71 de $ 21.291.870.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|145|471 - Integración Sanitaria",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 5.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|145|658 - Protección Integral De Personas Con Discapacidad",
+   "calculo": "Al cierre de 2024, este programa devengó el 45,7 % de su presupuesto vigente ($ 90.798.318,61 de $ 198.588.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|155|510 - Mantenimiento De Bienes Del Estado",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 272.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|155|512 - Coordinación De Obras Públicas",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 68.746.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|155|564 - Aportes A La Unidad Ejecutora Biprovincial, Acueducto Interprovincial Santa Fe-Córdoba",
+   "calculo": "Al cierre de 2024, este programa devengó el 39,3 % de su presupuesto vigente ($ 1.510.890.694,60 de $ 3.844.360.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|165|143 - Formación Profesional Y Desarrollo Regional",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 1.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|165|642 - (C.E.) Programa De Fortalecimiento De La Economía Familiar - Cta Esp. Ley 8665 Y Convenios",
+   "calculo": "Al cierre de 2024, este programa devengó el 45,7 % de su presupuesto vigente ($ 712.642.148,87 de $ 1.557.950.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|165|208 - Fondo Permanente Para La Atención De Situaciones De Desastres",
+   "calculo": "Al cierre de 2024, este programa devengó el 47,2 % de su presupuesto vigente ($ 4.794.767.954,91 de $ 10.147.526.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|165|518 - Plan Lotengo",
+   "calculo": "Al cierre de 2024, este programa devengó el 4,0 % de su presupuesto vigente ($ 2.423.931,28 de $ 60.270.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|170|718 - Vinculación Estratégica",
+   "calculo": "Al cierre de 2024, este programa devengó el 40,3 % de su presupuesto vigente ($ 5.989.921.208,55 de $ 14.854.228.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|170|719 - Conexión A Internet Estudiantil Gratuito",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 1.694.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|170|705 - Crédito Adicional",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 158.641.946.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|170|712 - Actualización E Intereses Por Mora  - Administración Central",
+   "calculo": "Al cierre de 2024, este programa devengó menos del 0,1 % de su presupuesto vigente ($ 20.520,64 de $ 47.677.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|170|780 - Proyectos Estratégicos",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 823.950.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|758 - (C.E.) Policía De La Provincia - Seguridad Vial Y Prevención - Cuenta Especial Ley 8560",
+   "calculo": "Al cierre de 2024, este programa devengó el 48,0 % de su presupuesto vigente ($ 1.668.999.088,04 de $ 3.470.072.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|113 - Automotor Seguro",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 25.277.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|752 - (Ce) Descontaminación Y Compactación De Vehículos - Ley 10207 - Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 17.405.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|766 - Participación Ciudadana En Políticas De Seguridad",
+   "calculo": "Al cierre de 2024, este programa devengó el 42,4 % de su presupuesto vigente ($ 11.691.729,37 de $ 27.527.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|768 - Fondo Permanente Para La Atención De Situaciones De Desastre - Ampliación (Etac)",
+   "calculo": "Al cierre de 2024, este programa devengó el 42,0 % de su presupuesto vigente ($ 1.226.879.015,00 de $ 2.915.426.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|769 - Fondos Nacionales - Servicio Nacional De Manejo Del Fuego",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 58.590.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|175|774 - Administración De Los Servicios Policiales - Art.59 Ley Nº 10.954",
+   "calculo": "Al cierre de 2024, este programa devengó el 22,4 % de su presupuesto vigente ($ 793.572.000,00 de $ 3.530.150.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|185|310 - Planificación Y Despliegue De Políticas Para La Promoción De La Economía Del Conocimiento Y Nuevas Tecnologías",
+   "calculo": "Al cierre de 2024, este programa devengó el 1,4 % de su presupuesto vigente ($ 599.168,39 de $ 40.600.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|185|316 - Promoción Científica",
+   "calculo": "Al cierre de 2024, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 100.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|185|855 - Defensa Del Consumidor Y Lealtad Comercial",
+   "calculo": "Al cierre de 2024, este programa devengó el 40,7 % de su presupuesto vigente ($ 2.080.516,11 de $ 5.100.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|185|870 - (C.E.) Registro Industrial - Siic (Sistema De Inform. Industrial De La Pcia De Cba) - Ley 10.240 -Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 45,3 % de su presupuesto vigente ($ 10.797.940,00 de $ 23.800.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|200|906 - Comisiones No Permanentes Del Poder Legislativo Y Comisiones Especiales",
+   "calculo": "Al cierre de 2024, este programa devengó menos del 0,1 % de su presupuesto vigente ($ 69.200,96 de $ 74.098.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|300|925 - (C.E.) Descontaminación Y Compactación De Vehículos- Ley 10207 - Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 11,9 % de su presupuesto vigente ($ 1.311.500,00 de $ 11.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2024|500|981 - (C.E.) Fondo De Perfeccionamiento Y Modernización Institucional Y De Convenios Especiales - Cuenta Especial",
+   "calculo": "Al cierre de 2024, este programa devengó el 32,9 % de su presupuesto vigente ($ 10.099.725,50 de $ 30.691.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|109|561 - Ordenamiento De Bosques Nativos",
+   "calculo": "Al cierre de 2025, este programa devengó el 45,6 % de su presupuesto vigente ($ 768.589.195,04 de $ 1.685.324.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|110|772 - (C.E) Partidos Políticos- Ley 9572 - Cuenta Especial",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 64.821.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|115|606 - Fondo Compensador Del Transporte Ley 9832",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 2.649.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|115|158 - Infraestructura Y Mantenimiento Edilicio Del Ministerio",
+   "calculo": "Al cierre de 2025, este programa devengó el 40,1 % de su presupuesto vigente ($ 39.274.237,44 de $ 97.940.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|115|168 - Fondo De Innovación Y Modernización En La Gestión Tributaria De Municipios Y Comunas",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 2.113.146.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|115|169 - Innovación Y Modernización - Inspección De Personas Jurídicas",
+   "calculo": "Al cierre de 2025, este programa devengó el 7,6 % de su presupuesto vigente ($ 107.289.151,20 de $ 1.400.267.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|115|171 - Idecor -Infraestructura De Datos Espaciales De La Provincia De Córdoba",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 2.590.422.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|125|257 - Programas Agropecuarios Financiados Con Recursos Nacionales",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 3.100.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|135|353 - Infraestructura Escuelas",
+   "calculo": "Al cierre de 2025, este programa devengó el 7,6 % de su presupuesto vigente ($ 312.992.356,31 de $ 4.077.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|135|368 - Mejora Continua De La Calidad De La Educación Técnico Profesional (Inet)",
+   "calculo": "Al cierre de 2025, este programa devengó el 30,2 % de su presupuesto vigente ($ 1.021.624.126,04 de $ 3.380.618.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|135|385 - Conectar Igualdad",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 23.264.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|140|401 - Asistencia A La Victima Del Delito",
+   "calculo": "Al cierre de 2025, este programa devengó el 39,0 % de su presupuesto vigente ($ 21.464.518,69 de $ 55.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|140|406 - (C.E.) Tasas Oficina  Móvil Del Registro Civil - Cuenta Especial Ley 9138",
+   "calculo": "Al cierre de 2025, este programa devengó el 38,5 % de su presupuesto vigente ($ 205.068.777,34 de $ 532.511.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|140|413 - Convenio Con El Registro Nacional De Las Personas",
+   "calculo": "Al cierre de 2025, este programa devengó el 47,0 % de su presupuesto vigente ($ 289.509.037,49 de $ 615.625.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|140|415 - (C.E.) Mediación Extrajudicial - Cuenta Especial Ley 10.543",
+   "calculo": "Al cierre de 2025, este programa devengó el 44,9 % de su presupuesto vigente ($ 46.645.124,41 de $ 103.725.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|145|471 - Integración Sanitaria",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 318.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|155|571 - Programa Para El Financiamiento Y El Desarrollo De Infraestructura De Saneamiento",
+   "calculo": "Al cierre de 2025, este programa devengó el 13,4 % de su presupuesto vigente ($ 442.104.757,72 de $ 3.275.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|136 - Articulación Territorial",
+   "calculo": "Al cierre de 2025, este programa devengó el 2,2 % de su presupuesto vigente ($ 159.276.529,60 de $ 7.119.738.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|143 - Formación Profesional Y Desarrollo Regional",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 1.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|643 - Programa De Fortalecimiento Habitacional",
+   "calculo": "Al cierre de 2025, este programa devengó el 9,6 % de su presupuesto vigente ($ 5.132.160.682,36 de $ 53.242.650.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|208 - Fondo Permanente Para La Atención De Situaciones De Desastres",
+   "calculo": "Al cierre de 2025, este programa devengó el 9,1 % de su presupuesto vigente ($ 912.262.871,21 de $ 10.005.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|645 - Desarrollo Regional Del Noroeste",
+   "calculo": "Al cierre de 2025, este programa devengó el 21,3 % de su presupuesto vigente ($ 42.654.160,00 de $ 200.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|503 - Viviendas, Infraestructura, Equipamiento Comunitario Y Regularización Dominial",
+   "calculo": "Al cierre de 2025, este programa devengó el 3,8 % de su presupuesto vigente ($ 64.994.067,93 de $ 1.679.008.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|517 - Escrituración De Viviendas",
+   "calculo": "Al cierre de 2025, este programa devengó el 29,2 % de su presupuesto vigente ($ 165.961.443,71 de $ 568.320.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|165|518 - Plan Lotengo",
+   "calculo": "Al cierre de 2025, este programa devengó menos del 0,1 % de su presupuesto vigente ($ 2.635.323,02 de $ 14.486.469.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|170|719 - Conexión A Internet Estudiantil Gratuito",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 39.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|170|705 - Crédito Adicional",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 74.779.294.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|752 - (Ce) Descontaminación Y Compactación De Vehículos - Ley 10207 - Cuenta Especial",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 31.438.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|754 - (C.E.) Agencias Privadas De Seguridad - Cuenta Especial Ley 10.571",
+   "calculo": "Al cierre de 2025, este programa devengó el 20,8 % de su presupuesto vigente ($ 30.274.654,10 de $ 145.183.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|761 - (C.E) Comisión Provincial De Tránsito Y Seguridad Vial - Cuenta Especial Ley 8560",
+   "calculo": "Al cierre de 2025, este programa devengó el 7,8 % de su presupuesto vigente ($ 87.714.900,00 de $ 1.120.632.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|766 - Participación Ciudadana En Políticas De Seguridad",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,5 % de su presupuesto vigente ($ 420.000,00 de $ 71.957.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|768 - Fondo Permanente Para La Atención De Situaciones De Desastre - Ampliación (Etac)",
+   "calculo": "Al cierre de 2025, este programa devengó el 13,8 % de su presupuesto vigente ($ 125.500.800,00 de $ 907.100.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|769 - Fondos Nacionales - Servicio Nacional De Manejo Del Fuego",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 25.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|175|773 - Fondo De Seguridad Ciudadana Y Mejoramiento De Los Servicios Públicos Y Sociales",
+   "calculo": "Al cierre de 2025, este programa devengó el 22,7 % de su presupuesto vigente ($ 3.202.189.275,55 de $ 14.068.982.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|185|315 - Vinculación Institucional Y Sectorial",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 15.500.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|185|853 - Registro, Fiscalización Y Prevención Industrial",
+   "calculo": "Al cierre de 2025, este programa devengó el 41,4 % de su presupuesto vigente ($ 2.742.598,43 de $ 6.616.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|300|924 - Funcionamiento Del Fuero Electoral De La Provincia",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 10.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|300|925 - (C.E.) Descontaminación Y Compactación De Vehículos- Ley 10207 - Cuenta Especial",
+   "calculo": "Al cierre de 2025, este programa devengó el 1,6 % de su presupuesto vigente ($ 227.592,76 de $ 13.696.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "AC|2025|500|981 - (C.E.) Fondo De Perfeccionamiento Y Modernización Institucional Y De Convenios Especiales - Cuenta Especial",
+   "calculo": "Al cierre de 2025, este programa devengó el 19,1 % de su presupuesto vigente ($ 8.306.012,36 de $ 43.468.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2024|605|839 - Ppa - Programa De Proyectos De Agroindustria",
+   "calculo": "Al cierre de 2024, este programa devengó el 46,6 % de su presupuesto vigente ($ 2.208.701.613,42 de $ 4.736.350.671,42). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2024|605|840 - Infraestructura De Conectividad Vial: Autovía Alternativa A La Ruta Nacional Nº 38 (Aarn38)",
+   "calculo": "Al cierre de 2024, este programa devengó el 47,2 % de su presupuesto vigente ($ 39.148.707.907,51 de $ 82.869.895.833,70). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2024|730|730 - Programa Acueducto Interprovincial Santa Fe - Córdoba",
+   "calculo": "Al cierre de 2024, este programa devengó el 7,7 % de su presupuesto vigente ($ 4.206.420.800,80 de $ 54.434.195.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2024|855|990 - Redes De Acceso A Córdoba (R.A.C.)",
+   "calculo": "Al cierre de 2024, este programa devengó el 29,5 % de su presupuesto vigente ($ 120.889.590.883,54 de $ 408.912.415.605,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2025|605|839 - Ppa - Programa De Proyectos De Agroindustria",
+   "calculo": "Al cierre de 2025, este programa devengó el 40,6 % de su presupuesto vigente ($ 7.928.416.867,20 de $ 19.513.583.822,60). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2025|610|613 - Conectividad Y Redes - Recursos Afectados",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 82.110.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2025|625|628 - Cultura I.N.C.A.A. - Recursos Afectados",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 6.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2025|630|867 - Inversiones Y Calidad Turística - Recursos Afectados",
+   "calculo": "Al cierre de 2025, este programa devengó el 0,0 % de su presupuesto vigente ($ 0,00 de $ 2.000.000,00). El criterio marca menos del 50 %."
+  },
+  {
+   "id": "E2",
+   "alcance": "programa",
+   "clave": "EMAEE|2025|730|730 - Programa Acueducto Interprovincial Santa Fe - Córdoba",
+   "calculo": "Al cierre de 2025, este programa devengó el 14,7 % de su presupuesto vigente ($ 5.548.766.999,74 de $ 37.743.521.000,00). El criterio marca menos del 50 %."
   }
  ]
 }

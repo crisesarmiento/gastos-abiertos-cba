@@ -1,6 +1,6 @@
 # Criterios de observaciones y marcas de dato
 
-Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). `PD` y E1 se publican en Detalle; E2 sigue como contrato documental, sin cálculo publicado.
+Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). `PD`, E1 y E2 se publican en Detalle.
 
 ## Alcance y cálculo común
 
@@ -50,13 +50,15 @@ Es un conteo sobre estos archivos, al grano y cortes indicados, no una conclusi�
 
 Regla: `devengado / presupuesto_vigente < 50 %`, con vigente positivo, al mismo grano y cortes que E1. En centavos puede compararse sin división: `devengado * 100 < presupuesto_vigente * 50`. Exactamente 50 % **no marca**.
 
-El umbral fijo y público es **`umbral_e2` = 50 %**. Solo se ajusta con una decisión documentada. La constante de código todavía no existe: #16 debe leer `umbral_e2` de una sola constante, compartida por el cálculo y la UI, que coincida con este contrato.
+El umbral fijo y público es **`umbral_e2` = 50 %**. Solo se ajusta con una decisión documentada. La constante `umbral_e2` de `export_web.py` se usa en el cálculo y se publica en `marcas.json` para que la UI lea el mismo valor; un test comprueba que coincide con este contrato.
 
 Chip: «Programa · Devengó menos del 50 % del vigente».
 
 Texto literal del detalle:
 
 > `Al cierre de <año>, este programa devengó el <%> de su presupuesto vigente (<$> de <$>). El criterio marca menos del 50 %. Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
+
+Si el devengado es positivo pero no llega al 0,1 % del vigente, el texto dice «devengó menos del 0,1 %» en lugar de «devengó el <%>».
 
 ## Pagado mayor que devengado
 
