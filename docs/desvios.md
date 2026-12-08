@@ -37,7 +37,7 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
 
 ## Límites de las observaciones
 
-Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). Son un contrato documental; esta PR no implementa marcas ni cambia datos.
+Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). `PD` se publica en Detalle; E1 y E2 siguen como contrato documental, sin cálculo publicado.
 
 - **Vigente negativo:** queda fuera de E1/E2 y no se marca como observación de ejecución. La regla se conserva aunque el CSV actual no tenga filas con `presupuesto_vigente < 0`.
 - **Cortes que no son de cierre (`mes ≠ 12`):** no se marcan E1 ni E2, incluido el corte de junio de 2026. La comparación es por programa, no por partida; `PD` sí admite cualquier mes.
@@ -53,6 +53,8 @@ La marca de dato `PD` compara estrictamente por centavo el pagado y el devengado
 Nota acordada para el detalle de la UI, no para chips ni leyenda:
 
 > En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.
+
+Con estos archivos, en las seis vistas publicadas hay 73 filas con pagado mayor que devengado; la mayor diferencia es de $ 0,13 y 34 filas difieren en $ 0,01.
 
 ## Pendientes
 Ver README.

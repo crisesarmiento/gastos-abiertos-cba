@@ -1,5 +1,446 @@
 {
  "version": 1,
- "tipos_activos": [],
- "marcas": []
+ "tipos_activos": [
+  "PD"
+ ],
+ "marcas": [
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|109|219 - Ministerio De Ambiente Y Economía Circular|556 - Ambiente- Recursos Afectados|02|30000|30100",
+   "calculo": "Pagado $ 76.816.275,35 − devengado $ 76.816.275,34 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|109|219 - Ministerio De Ambiente Y Economía Circular|556 - Ambiente- Recursos Afectados|11|30000|30100",
+   "calculo": "Pagado $ 16.852.234,94 − devengado $ 16.852.234,93 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|115|45 - Ministerio De Economía Y Gestión Pública|016 - Aportes Agencia Para La Competitividad De Córdoba - S.E.M.|10|40000|40600",
+   "calculo": "Pagado $ 4.195.759,33 − devengado $ 4.195.759,32 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|115|45 - Ministerio De Economía Y Gestión Pública|041 - Infraestructura Tecnológica|11|10000|10300",
+   "calculo": "Pagado $ 8.600.093,02 − devengado $ 8.600.093,00 = $ 0,02 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|115|45 - Ministerio De Economía Y Gestión Pública|160 - Contaduría General|02|10000|10500",
+   "calculo": "Pagado $ 619.807,31 − devengado $ 619.807,29 = $ 0,02 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|115|45 - Ministerio De Economía Y Gestión Pública|166 - Legal Y Técnica|11|10000|10300",
+   "calculo": "Pagado $ 6.741.381,47 − devengado $ 6.741.381,45 = $ 0,02 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|115|70 - Secretaría General De La Gobernación|206 - Coordinación|02|10000|10300",
+   "calculo": "Pagado $ 11.671.308,25 − devengado $ 11.671.308,22 = $ 0,03 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|125|176 - Ministerio De Bioagroindustria|266 - Programa Para El Desarrollo Forestal Y Ambiental De Córdoba - Ley N° 10.467|02|40000|40500",
+   "calculo": "Pagado $ 56.343.557,16 − devengado $ 56.343.557,14 = $ 0,02 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|135|60 - Ministerio de Educacion|010 - Aportes Universidad Provincial De Córdoba|10|30000|30400",
+   "calculo": "Pagado $ 11.988.502.891,37 − devengado $ 11.988.502.891,36 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|135|60 - Ministerio de Educacion|367 - Plan De Apoyo A Educación Inicial, Primaria Y Modalidades|02|30000|30400",
+   "calculo": "Pagado $ 29.281.444,87 − devengado $ 29.281.444,86 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|140|35 - Servicio Penitenciario|412 - (C.E.) Trabajos Penitenciarios - Cuenta Especial|11|20000|20200",
+   "calculo": "Pagado $ 1.755.154,68 − devengado $ 1.755.154,67 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|140|40 - Ministerio De Justicia Y Trabajo|406 - (C.E.) Tasas Oficina  Móvil Del Registro Civil - Cuenta Especial Ley 9138|02|10000|10300",
+   "calculo": "Pagado $ 2.983.827,61 − devengado $ 2.983.827,58 = $ 0,03 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|145|65 - Ministerio de Salud|461 - Centros Asistenciales De Salud Mental|11|30000|30100",
+   "calculo": "Pagado $ 12.854.492,63 − devengado $ 12.854.492,60 = $ 0,03 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|145|65 - Ministerio de Salud|462 - Programa Sumar - Ex-Plan Nacer -Resolucion Nº 00425/05|03|30000|30100",
+   "calculo": "Pagado $ 425.285.373,65 − devengado $ 425.285.373,62 = $ 0,03 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|160|228 - Ministerio De Desarrollo Humano|678 - (C.E.) Centro De Cuidado Infantil Y Promoción De La Familia - Cuenta Especial Ley 8665|02|30000|30200",
+   "calculo": "Pagado $ 32.886.848,85 − devengado $ 32.886.848,78 = $ 0,07 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|165|198 - Secretaría General De Desarrollo Social|135 - Consejos Barriales|06|30000|30200",
+   "calculo": "Pagado $ 2.504.740,01 − devengado $ 2.504.740,00 = $ 0,01 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2024|170|85 - Ministerio De Economía Y Gestión Pública|708 - Gastos Generales  De La Administración|02|10000|10500",
+   "calculo": "Pagado $ 98.106.991,71 − devengado $ 98.106.991,69 = $ 0,02 · corte 31/12/2024"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|101|209 - Fuerza Policial Antinarcotráfico|002 - Fuerza Policial Antinarcotráfico|11|20000|20100",
+   "calculo": "Pagado $ 534.349.844,81 − devengado $ 534.349.844,80 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|101|209 - Fuerza Policial Antinarcotráfico|011 - (C.E) - Fuerza Policial Antinarcotráfico - Cuenta Especial Ley 10.067|02|20000|20100",
+   "calculo": "Pagado $ 13.528.645,30 − devengado $ 13.528.645,24 = $ 0,06 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|109|219 - Ministerio De Ambiente Y Economía Circular|555 - Ministerio De Ambiente Y Economía Circular|10|30000|30100",
+   "calculo": "Pagado $ 174.133.333,32 − devengado $ 174.133.333,30 = $ 0,02 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|109|219 - Ministerio De Ambiente Y Economía Circular|568 - Policía Ambiental|11|40000|40100",
+   "calculo": "Pagado $ 15.745.416,02 − devengado $ 15.745.416,00 = $ 0,02 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|109|219 - Ministerio De Ambiente Y Economía Circular|570 - Gestión Ambiental|11|30000|30100",
+   "calculo": "Pagado $ 12.581.693,01 − devengado $ 12.581.693,00 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|115|193 - Secretaría De Transporte|602 - Boleto Educativo Cordobés|02|30000|30400",
+   "calculo": "Pagado $ 15.207.228,97 − devengado $ 15.207.228,96 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|115|45 - Ministerio De Economía Y Gestión Pública|082 - Estadística Provincial|11|10000|10700",
+   "calculo": "Pagado $ 90.907.690,19 − devengado $ 90.907.690,18 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|115|45 - Ministerio De Economía Y Gestión Pública|159 - Administración Financiera|02|10000|10500",
+   "calculo": "Pagado $ 1.162.592,66 − devengado $ 1.162.592,60 = $ 0,06 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|115|45 - Ministerio De Economía Y Gestión Pública|167 - Coordinación Integral De Modernización Administrativa|02|10000|10500",
+   "calculo": "Pagado $ 2.813.123,92 − devengado $ 2.813.123,91 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|125|176 - Ministerio De Bioagroindustria|258 - Politicas Activas Para El Desarrollo Agropecuario|02|40000|40500",
+   "calculo": "Pagado $ 38.387.992,43 − devengado $ 38.387.992,39 = $ 0,04 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|125|176 - Ministerio De Bioagroindustria|261 - Producción Agropecuaria Familiar|02|40000|40500",
+   "calculo": "Pagado $ 49.884.467,30 − devengado $ 49.884.467,25 = $ 0,05 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|125|176 - Ministerio De Bioagroindustria|267 - Desarrollo Agropecuario Cordoba - Fda|03|40000|40300",
+   "calculo": "Pagado $ 479.717.522,74 − devengado $ 479.717.522,71 = $ 0,03 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|135|60 - Ministerio de Educacion|367 - Apoyo A La Gestión Y El Bienestar En La Educación Obligatoria Y Modalidades|02|30000|30400",
+   "calculo": "Pagado $ 82.443.586,63 − devengado $ 82.443.586,56 = $ 0,07 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|140|40 - Ministerio De Justicia Y Trabajo|402 - Org., Coord.Y Prom. Del Saneamiento De Tít. Y La Inscr.De Parcelas Urbanas, Rurales Y Semirurales|02|40000|40900",
+   "calculo": "Pagado $ 2.464.609,86 − devengado $ 2.464.609,85 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|140|40 - Ministerio De Justicia Y Trabajo|430 - Sistema De Control Disciplinario De Las Fuerzas De Seguridad Pública Y Ciudadana|11|20000|20300",
+   "calculo": "Pagado $ 10.208.152,54 − devengado $ 10.208.152,53 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|140|40 - Ministerio De Justicia Y Trabajo|801 - Convenio Con Superintendencia De Riesgos Del Trabajo|02|30000|30600",
+   "calculo": "Pagado $ 9.792.434,56 − devengado $ 9.792.434,55 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|145|65 - Ministerio de Salud|462 - Programa Sumar - Ex-Plan Nacer -Resolucion Nº 00425/05|02|30000|30100",
+   "calculo": "Pagado $ 819.421.833,19 − devengado $ 819.421.833,14 = $ 0,05 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|145|65 - Ministerio de Salud|462 - Programa Sumar - Ex-Plan Nacer -Resolucion Nº 00425/05|03|30000|30100",
+   "calculo": "Pagado $ 1.026.722.369,70 − devengado $ 1.026.722.369,62 = $ 0,08 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|155|75 - Ministerio De Infraestructura Y Servicios Públicos|500 - Secretaria De Coordinación De Infraestructura - Actividades Comunes|02|10000|10300",
+   "calculo": "Pagado $ 2.243.875,12 − devengado $ 2.243.875,08 = $ 0,04 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|155|75 - Ministerio De Infraestructura Y Servicios Públicos|506 - Arquitectura|12|30000|30200",
+   "calculo": "Pagado $ 52.599.733,11 − devengado $ 52.599.733,10 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|160|228 - Ministerio De Desarrollo Humano|675 - Coordinación Y Fortalecimiento Familiar-Actividades Comunes|11|30000|30200",
+   "calculo": "Pagado $ 26.282.850,01 − devengado $ 26.282.850,00 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|175|199 - Policia De La Provincia|756 - Mantenimiento De La Seguridad Ciudadana Y El Orden Y Lucha Contra Siniestros|02|20000|20100",
+   "calculo": "Pagado $ 9.816.235.356,51 − devengado $ 9.816.235.356,48 = $ 0,03 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|175|220 - Ministerio De Seguridad|754 - (C.E.) Agencias Privadas De Seguridad - Cuenta Especial Ley 10.571|11|20000|20100",
+   "calculo": "Pagado $ 808.490,01 − devengado $ 808.490,00 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|175|220 - Ministerio De Seguridad|764 - Prevención Y Lucha Contra El Fuego - Ley 8751|10|20000|20100",
+   "calculo": "Pagado $ 293.830.110,01 − devengado $ 293.830.110,00 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|175|220 - Ministerio De Seguridad|773 - Fondo De Seguridad Ciudadana Y Mejoramiento De Los Servicios Públicos Y Sociales|11|20000|20100",
+   "calculo": "Pagado $ 265.469.462,51 − devengado $ 265.469.462,50 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|175|220 - Ministerio De Seguridad|774 - Administración De Los Servicios Policiales - Art.59 Ley Nº 10.954|02|20000|20100",
+   "calculo": "Pagado $ 331.283.197,23 − devengado $ 331.283.197,20 = $ 0,03 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|185|196 - Ministerio De Producción, Ciencia E Innovación Tecnológica|858 - (C.E.) Fondo Minero Provincial - Cuenta Especial Leyes 7059 Y 7071|02|40000|40100",
+   "calculo": "Pagado $ 8.443.320,06 − devengado $ 8.443.319,97 = $ 0,09 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|185|196 - Ministerio De Producción, Ciencia E Innovación Tecnológica|861 - Consumidor Informado|11|40000|40700",
+   "calculo": "Pagado $ 18.685.656,60 − devengado $ 18.685.656,58 = $ 0,02 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|200|95 - Poder Legislativo|900 - Funcionamiento De La Legislatura De La Provincia De Córdoba - Actividades Centrales|11|10000|10100",
+   "calculo": "Pagado $ 50.574.414,92 − devengado $ 50.574.414,90 = $ 0,02 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|300|100 - Poder Judicial|921 - Ministerio Público|02|10000|10200",
+   "calculo": "Pagado $ 238.077.086,54 − devengado $ 238.077.086,53 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|400|105 - Defensoria Del Pueblo|947 - Instituto De Equidad E Inclusion Social|02|20000|20400",
+   "calculo": "Pagado $ 1.600.000,01 − devengado $ 1.600.000,00 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2025|400|105 - Defensoria Del Pueblo|952 - Instituto De Prevención De Adicciones Del Defensor Del Pueblo (Ipadep)|02|20000|20400",
+   "calculo": "Pagado $ 1.628.168,52 − devengado $ 1.628.168,51 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|115|193 - Secretaría De Transporte|602 - Boleto Educativo Cordobés|02|30000|30400",
+   "calculo": "Pagado $ 5.796.836,09 − devengado $ 5.796.836,08 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|115|45 - Ministerio De Economía Y Gestión Pública|153 - Catastro Territorial|02|10000|10500",
+   "calculo": "Pagado $ 3.943.450,02 − devengado $ 3.943.450,00 = $ 0,02 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|115|45 - Ministerio De Economía Y Gestión Pública|156 - Inteligencia Fiscal|02|10000|10500",
+   "calculo": "Pagado $ 3.013.957,86 − devengado $ 3.013.957,84 = $ 0,02 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|125|176 - Ministerio De Bioagroindustria|258 - Politicas Activas Para El Desarrollo Agropecuario|02|40000|40500",
+   "calculo": "Pagado $ 23.039.121,75 − devengado $ 23.039.121,71 = $ 0,04 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|135|219 - Secretaría General De Ambiente, Economía Circular Y Biociudadanía|554 - Ordenamiento Territorial|02|30000|30100",
+   "calculo": "Pagado $ 5.746.600,03 − devengado $ 5.746.600,00 = $ 0,03 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|135|60 - Ministerio De Educacion|367 - Apoyo A La Gestión Y El Bienestar En La Educación Obligatoria Y Modalidades|02|30000|30400",
+   "calculo": "Pagado $ 59.314.237,41 − devengado $ 59.314.237,40 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|140|40 - Ministerio De Justicia Y Trabajo|401 - Asistencia A La Victima Del Delito|02|30000|30200",
+   "calculo": "Pagado $ 615.839,29 − devengado $ 615.839,28 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|140|40 - Ministerio De Justicia Y Trabajo|402 - Org., Coord.Y Prom. Del Saneamiento De Tít. Y La Inscr.De Parcelas Urbanas, Rurales Y Semirurales|02|40000|40900",
+   "calculo": "Pagado $ 797.124,04 − devengado $ 797.124,00 = $ 0,04 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|140|40 - Ministerio De Justicia Y Trabajo|415 - (C.E.) Mediación Extrajudicial - Cuenta Especial Ley 10.543|02|20000|20400",
+   "calculo": "Pagado $ 4.628.265,66 − devengado $ 4.628.265,61 = $ 0,05 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|165|192 - Ministerio De Desarrollo Social Y Promoción Del Empleo|664 - Regularización Dominial Y Escrituración Social|03|30000|30700",
+   "calculo": "Pagado $ 27.577.010,01 − devengado $ 27.577.010,00 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|751 - Defensa Civil|02|20000|20100",
+   "calculo": "Pagado $ 8.458.484,42 − devengado $ 8.458.484,38 = $ 0,04 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|751 - Defensa Civil|03|20000|20100",
+   "calculo": "Pagado $ 51.445.056,41 − devengado $ 51.445.056,39 = $ 0,02 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|753 - (C.E.) Seguridad Náutica - Cuenta Especial Ley 5040|02|20000|20100",
+   "calculo": "Pagado $ 8.265.699,04 − devengado $ 8.265.698,99 = $ 0,05 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|755 - (C.E.) Seguridad Vial Y Prevención - Cuenta Especial Ley 8560|02|20000|20100",
+   "calculo": "Pagado $ 982.197.175,01 − devengado $ 982.197.175,00 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|760 - Tribunal De Conducta Policial|02|20000|20300",
+   "calculo": "Pagado $ 1.104.777,92 − devengado $ 1.104.777,90 = $ 0,02 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|764 - Prevención Y Lucha Contra El Fuego - Ley 8751|11|20000|20100",
+   "calculo": "Pagado $ 23.266.033,83 − devengado $ 23.266.033,82 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|766 - Participación Ciudadana En Políticas De Seguridad|03|20000|20100",
+   "calculo": "Pagado $ 77.281.640,01 − devengado $ 77.281.640,00 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|767 - Prevención De Catástrofes (Etac)|02|20000|20100",
+   "calculo": "Pagado $ 30.608.040,78 − devengado $ 30.608.040,65 = $ 0,13 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|175|220 - Ministerio De Seguridad|773 - Fondo De Seguridad Ciudadana Y Mejoramiento De Los Servicios Públicos Y Sociales|11|20000|20100",
+   "calculo": "Pagado $ 63.210.470,01 − devengado $ 63.210.470,00 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|185|196 - Ministerio De Producción, Ciencia E Innovación Tecnológica|254 - Autorización Y Vigilancia Alimentaria|02|40000|40600",
+   "calculo": "Pagado $ 994.208,17 − devengado $ 994.208,14 = $ 0,03 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|185|196 - Ministerio De Producción, Ciencia E Innovación Tecnológica|872 - Fortalecimiento De Parques Industriales|02|40000|40700",
+   "calculo": "Pagado $ 202.055,17 − devengado $ 202.055,15 = $ 0,02 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "AC|2026|300|100 - Poder Judicial|921 - Ministerio Público|11|10000|10200",
+   "calculo": "Pagado $ 71.008.099,09 − devengado $ 71.008.099,08 = $ 0,01 · corte 30/06/2026"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "EMAEE|2025|610|222 - Agencia Conectividad Córdoba S.E.|610 - Agencia Conectividad Córdoba S.E.|03|40000|40200",
+   "calculo": "Pagado $ 7.006.417.679,51 − devengado $ 7.006.417.679,50 = $ 0,01 · corte 31/12/2025"
+  },
+  {
+   "id": "PD",
+   "alcance": "fila",
+   "clave": "EMAEE|2025|865|184 - Ceprocor|996 - Proyectos Estratégicos De Investigación, Desarrollo E Innovación|11|30000|30500",
+   "calculo": "Pagado $ 5.234.063,30 − devengado $ 5.234.063,29 = $ 0,01 · corte 31/12/2025"
+  }
+ ]
 }
