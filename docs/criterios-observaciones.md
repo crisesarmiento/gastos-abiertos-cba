@@ -7,6 +7,7 @@ Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no
 - E1 y E2 son observaciones de Ejecución a nivel **programa**: suma de partidas dentro de un mismo `tipo`, `ejercicio`, `jurisdiccion`, `programa` y `fecha_corte`. No se suman programas de distintas jurisdicciones. AC y EMAEE se calculan por separado.
 - Se comparan montos acumulados del **mismo corte**, en centavos enteros exactos, sin sumar cortes ni comparar entre años.
 - E1 y E2 se aplican solo a cierres (`mes = 12`). El corte disponible de 2026 es de junio: no se marca con E1/E2. `PD` sí se aplica en cualquier mes.
+- Si alguna partida del programa no tiene vigente o devengado en el archivo oficial, el programa completo no se evalúa en E1/E2 (sin dato ≠ cero); no se suman solo las partidas con dato. Vigente = 0 con devengado > 0 sigue marcando E1 como «Devengado sin crédito vigente».
 - El vigente negativo queda fuera de E1/E2; se registra como [límite de datos](desvios.md#limites-de-las-observaciones). E2 requiere vigente positivo. Vigente = 0 y devengado = 0 no marca; devengado = vigente no marca E1.
 - Los porcentajes de presentación se truncan a un decimal (`floor`), no se redondean; por debajo de 0,1 % se muestra «menos de 0,1 %». La clasificación usa los centavos exactos, no el porcentaje mostrado. Ejemplo defensivo, no un caso actual: 49,96 % se muestra como «49,9 %», no «50,0 %».
 
@@ -120,6 +121,8 @@ for r in R:
 e1, e2 = [], []
 for k, rs in P.items():
     if not k[4].endswith("-12-31"):
+        continue
+    if any(not x["presupuesto_vigente"] or not x["devengado"] for x in rs):
         continue
     v = sum(d(x["presupuesto_vigente"]) for x in rs); dv = sum(d(x["devengado"]) for x in rs)
     if v >= 0 and dv > v: e1.append(k)
