@@ -37,11 +37,19 @@ Chip: «Programa · Devengado mayor que el vigente».
 
 Texto literal del detalle, para vigente positivo:
 
-> `Al cierre de <año>, el devengado de este programa (<$>) supera su presupuesto vigente (<$>) en <$> (<%>). Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
+> `Al cierre de <año>, el devengado de este programa (<$>) supera su presupuesto vigente (<$>) en <$> (<%>).`
+>
+> `Fuente: <archivo> · Portal de Transparencia`
+>
+> `Esto es una anomalía en los datos, no una acusación.`
 
 Si vigente = 0 y devengado > 0, es E1 con el chip «Programa · Devengado sin crédito vigente», **sin porcentaje**. Texto literal del detalle:
 
-> `Al cierre de <año>, este programa devengó <$> con un presupuesto vigente de $ 0,00. Fuente: <archivo>.`
+> `Al cierre de <año>, este programa devengó <$> con un presupuesto vigente de $ 0,00.`
+>
+> `Fuente: <archivo> · Portal de Transparencia`
+>
+> `Esto es una anomalía en los datos, no una acusación.`
 
 La nota «Esto es una anomalía en los datos, no una acusación.» la agrega la UI en su propia línea, como con las otras marcas; no es parte de `calculo`.
 
@@ -59,7 +67,11 @@ Chip: «Programa · Devengó menos del 50 % del vigente».
 
 Texto literal del detalle:
 
-> `Al cierre de <año>, este programa devengó el <%> de su presupuesto vigente (<$> de <$>). El criterio marca menos del 50 %. Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
+> `Al cierre de <año>, este programa devengó el <%> de su presupuesto vigente (<$> de <$>). El criterio marca menos del 50 %.`
+>
+> `Fuente: <archivo> · Portal de Transparencia`
+>
+> `Esto es una anomalía en los datos, no una acusación.`
 
 Si el devengado es positivo pero no llega al 0,1 % del vigente, el texto dice «devengó menos del 0,1 %» en lugar de «devengó el <%>».
 
@@ -89,7 +101,7 @@ La [nota de límites](desvios.md#pagado-mayor-que-devengado) conserva la misma a
 
 `meta.json` publica `cortes`, `corridas`, `fuente`, `atribucion` y `notas`. `gastos.json` no publica `corrida_id` por fila. Si falta la correspondencia en `meta.corridas`, el detalle muestra «archivo de la corrida no informado».
 
-Cada marca de la UI debe enlazar al criterio y al archivo de la corrida; el enlace directo al archivo sigue pendiente frente al enlace actual al Portal descrito arriba. GitHub Pages publica solo `web/`: los enlaces al criterio son estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
+Cada marca enlaza al criterio y a la página de ejecuciones presupuestarias del Portal, donde se publica el ZIP de origen, y nombra el archivo XLSX de la corrida. GitHub Pages publica solo `web/`: los enlaces al criterio son estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
 
 - E1: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e1
 - E2: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e2
