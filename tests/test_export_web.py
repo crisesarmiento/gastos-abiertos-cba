@@ -429,21 +429,22 @@ def test_e2_solo_en_cierres_evalua_programas_completos_y_trunca_porcentajes(tmp_
     marcas = json.loads((tmp_path / "marcas.json").read_text(encoding="utf-8"))
     assert marcas["umbral_e2"] == umbral_e2
     esperadas = [
-        ("1", "49,9 %", "$ 49,96 de $ 100,00"),
-        ("11", "49,9 %", "$ 45.035.996.273.704,95 de $ 90.071.992.547.409,92"),
-        ("2", "49,9 %", "$ 49,99 de $ 100,00"),
-        ("4", "0,0 %", "$ 0,00 de $ 100,00"),
-        ("5", "menos de 0,1 %", "$ 0,01 de $ 100,00"),
+        ("1", "el 49,9 %", "$ 49,96 de $ 100,00"),
+        ("11", "el 49,9 %", "$ 45.035.996.273.704,95 de $ 90.071.992.547.409,92"),
+        ("2", "el 49,9 %", "$ 49,99 de $ 100,00"),
+        ("4", "el 0,0 %", "$ 0,00 de $ 100,00"),
+        ("5", "menos del 0,1 %", "$ 0,01 de $ 100,00"),
     ]
     e2 = [m for m in marcas["marcas"] if m["id"] == "E2"]
     assert e2 == [
         {
             "id": "E2", "alcance": "programa", "clave": f"AC|2025|101|{programa}",
-            "calculo": (f"Al cierre de 2025, este programa devengó el {porcentaje} de su presupuesto vigente "
+            "calculo": (f"Al cierre de 2025, este programa devengó {porcentaje} de su presupuesto vigente "
                         f"({montos}). El criterio marca menos del 50 %."),
         }
         for programa, porcentaje, montos in esperadas
     ]
+    assert all("el menos de" not in m["calculo"] for m in e2)
     e1 = {m["clave"] for m in marcas["marcas"] if m["id"] == "E1"}
     assert "AC|2025|101|7" in e1
     assert e1.isdisjoint(m["clave"] for m in e2)

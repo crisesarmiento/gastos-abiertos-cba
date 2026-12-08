@@ -103,12 +103,12 @@ def _marcas_e2(filas):
         decimas = devengado * 1000 // vigente
         entero, decimal = divmod(abs(decimas), 10)
         signo = "-" if decimas < 0 else ""
-        porcentaje = "menos de 0,1 %" if decimas == 0 and devengado else f"{signo}{entero},{decimal} %"
+        porcentaje = "menos del 0,1 %" if decimas == 0 and devengado else f"el {signo}{entero},{decimal} %"
         marcas.append({
             "id": "E2",
             "alcance": "programa",
             "clave": "|".join(str(v) if v is not None else "" for v in clave),
-            "calculo": (f"Al cierre de {clave[1]}, este programa devengó el {porcentaje} de su presupuesto "
+            "calculo": (f"Al cierre de {clave[1]}, este programa devengó {porcentaje} de su presupuesto "
                         f"vigente ({_pesos(devengado)} de {_pesos(vigente)}). El criterio marca menos del {umbral_e2} %."),
         })
     return marcas

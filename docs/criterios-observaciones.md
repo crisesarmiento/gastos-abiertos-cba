@@ -58,6 +58,8 @@ Texto literal del detalle:
 
 > `Al cierre de <año>, este programa devengó el <%> de su presupuesto vigente (<$> de <$>). El criterio marca menos del 50 %. Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
 
+Si el devengado es positivo pero no llega al 0,1 % del vigente, el texto dice «devengó menos del 0,1 %» en lugar de «devengó el <%>».
+
 ## Pagado mayor que devengado
 
 `PD` es una **marca de dato**, no una observación de ejecución. Regla: `pagado > devengado` en la misma fila y corte, comparación **estricta por centavo**, en cualquier mes (también 2026). No tiene tolerancia por monto o porcentaje ni se agrega por programa.

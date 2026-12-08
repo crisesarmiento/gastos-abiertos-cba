@@ -381,7 +381,8 @@
       criterio: 'En el programa, la suma del devengado es menor que el {u} % de la suma del presupuesto vigente (cortes de cierre).' }
   };
   // {u} es el umbral de E2: sale de marcas.json (umbral_e2), no de la UI.
-  function mkT(id, campo) { return String(MREG[id][campo]).replace('{u}', MK.umbral == null ? '' : String(MK.umbral).replace('.', ',')); }
+  function mkUmbral() { return MK.umbral == null ? '' : String(MK.umbral).replace('.', ','); }
+  function mkT(id, campo) { return String(MREG[id][campo]).replace('{u}', mkUmbral()); }
   var MK = { status: 'idle', umbral: null, activos: [], byRow: new Map(), byProg: new Map(), prog: null, seq: 0, shown: false, uiBuilt: false };
 
   function progKey(r) { return [r.t, r.y, r.jc, r.p].join('|'); }
@@ -508,7 +509,7 @@
       }).join('');
       $('mk-legend-body').innerHTML = '<p>Una marca señala un hecho de los archivos de la fuente. No es una conclusión ni una acusación, y no cambia las filas, los montos, el orden ni la paginación.</p><ul>' +
         MK.activos.map(function (id) { return '<li><strong>' + MREG[id].alcance + ' · ' + esc(mkT(id, 'label')) + ':</strong> ' + esc(mkT(id, 'criterio')) + '</li>'; }).join('') + '</ul>' +
-        (mkHas('E2') ? '<p>' + (mkHas('E1') ? 'Las observaciones por programa se evalúan' : 'La observación de programas que devengaron menos del ' + MK.umbral + ' % del vigente se evalúa') + ' solo en cierres de diciembre.</p>'
+        (mkHas('E2') ? '<p>' + (mkHas('E1') ? 'Las observaciones por programa se evalúan' : 'La observación de programas que devengaron menos del ' + mkUmbral() + ' % del vigente se evalúa') + ' solo en cierres de diciembre.</p>'
           : mkE1Solo() ? '<p>La observación de programas con devengado mayor que el vigente se evalúa solo en cierres de diciembre.</p>' : '') + mkLegendCutsHtml() +
         '<p>El filtro «Con marcas» cuenta filas, no programas.</p>' + (mkHas('PD') && !mkProg() ? '<p id="mk-legend-pd"></p>' : '') + (mkProg() ? '<p id="mk-legend-count"></p>' : '');
       MK.uiBuilt = true;
@@ -538,7 +539,7 @@
       var np = function (id) { return plan.cntProgs[id] ? plan.cntProgs[id].size : 0; };
       var frags = [pd];
       if (mkHas('E1')) frags.push(plural(np('E1'), 'programa', 'programas') + ' con devengado mayor que el vigente');
-      if (mkHas('E2')) frags.push(plural(np('E2'), 'programa', 'programas') + (np('E2') === 1 ? ' que devengó' : ' que devengaron') + ' menos del ' + MK.umbral + ' % del vigente');
+      if (mkHas('E2')) frags.push(plural(np('E2'), 'programa', 'programas') + (np('E2') === 1 ? ' que devengó' : ' que devengaron') + ' menos del ' + mkUmbral() + ' % del vigente');
       $('mk-legend-count').textContent = noCierre
         ? (pd ? 'Observaciones en este recorte: ' + pd + '. ' : '') + 'Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de ' + mkMesCorte() + '.'
         : 'Observaciones en este recorte: ' + mkLista(frags.filter(Boolean)) + '.';
@@ -553,7 +554,7 @@
       var que = [];
       if (pd) que.push('filas con pagado mayor que devengado');
       if (e1) que.push('programas con devengado mayor que el vigente');
-      if (e2) que.push('programas que devengaron menos del ' + MK.umbral + ' % del vigente');
+      if (e2) que.push('programas que devengaron menos del ' + mkUmbral() + ' % del vigente');
       return (pd && que.length > 1 ? 'En este recorte no hay ' + que.join(' ni ') + '.' : 'No hay ' + que.join(' ni ') + ' en este recorte.') + btn;
     }
     var more = mkProg() && noCierre

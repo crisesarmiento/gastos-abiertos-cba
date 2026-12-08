@@ -873,7 +873,7 @@ try {
     const e2Pub = marcasPublicadas.marcas.filter((m) => m.id === 'E2');
     assert.equal(e2Pub.length, 99);
     assert.deepEqual(new Set(e2Pub.map((m) => m.clave)), e2Keys, 'claves E2 publicadas = recálculo independiente');
-    assert.ok(e2Pub.every((m) => m.alcance === 'programa' && /^Al cierre de \d{4}, este programa devengó el (menos de 0,1|\d+,\d) % de su presupuesto vigente \(.+ de .+\)\. El criterio marca menos del 50 %\.$/.test(m.calculo) && !/anomal|Fuente:/.test(m.calculo)), 'calculo de E2 sin nota ni Fuente');
+    assert.ok(e2Pub.every((m) => m.alcance === 'programa' && /^Al cierre de \d{4}, este programa devengó (?:menos del 0,1|el \d+,\d) % de su presupuesto vigente \(.+ de .+\)\. El criterio marca menos del 50 %\.$/.test(m.calculo) && !/anomal|Fuente:/.test(m.calculo)), 'calculo de E2 sin nota ni Fuente');
     const PROG_E2 = { 'AC-2024': 51, 'AC-2025': 39, 'EMAEE-2024': 4, 'EMAEE-2025': 5 };
     for (const [v, n] of Object.entries(PROG_E2)) assert.equal(counts[v].programas, n, `programas E2 ${v}`);
     const cierres = new Set([...programs.values()].map((e) => `${e.r.tipo}-${e.r.ejercicio}`));
@@ -1083,6 +1083,21 @@ try {
     await open(desktop, 'umbral40ceros', { marcas: '1', marcas_tipos: 'E2' });
     assert.equal(await text('#detail-table .empty'), 'No hay programas que devengaron menos del 40 % del vigente en este recorte. Quitar el filtro');
     assert.equal(await text('#mk-tipos label:has([data-mk-tipo=E2])'), 'Devengó menos del 40 % del vigente (0 programas)');
+  });
+
+  await check('umbral_e2 decimal (50.5) con coma en la leyenda E2 sola, el filtro y el estado vacío', async () => {
+    marcasBody.umbralDecimal = { version: 1, tipos_activos: ['E2'], umbral_e2: 50.5, marcas: [] };
+    await open(desktop, 'umbralDecimal', { marcas: '1' });
+    await page.locator('#mk-legend summary').click();
+    const ley = await text('#mk-legend-body');
+    const vacio = await text('#detail-table .empty');
+    const filtro = await text('#mk-tipos label:has([data-mk-tipo=E2])');
+    assert.match(ley, /Programa · Devengó menos del 50,5 % del vigente: En el programa, la suma del devengado es menor que el 50,5 % de/);
+    assert.match(ley, /La observación de programas que devengaron menos del 50,5 % del vigente se evalúa solo en cierres de diciembre\./);
+    assert.equal(await text('#mk-legend-count'), 'Observaciones en este recorte: 0 programas que devengaron menos del 50,5 % del vigente.');
+    assert.equal(vacio, 'No hay programas que devengaron menos del 50,5 % del vigente en este recorte. Quitar el filtro');
+    assert.equal(filtro, 'Devengó menos del 50,5 % del vigente (0 programas)');
+    assert.doesNotMatch(ley + vacio + filtro, /50\.5/);
   });
 
   await check('E2 con K = 0 y K = 1: «0 programas» deshabilitada, singular y los tres estados vacíos de Cabildo', async () => {
