@@ -12,17 +12,23 @@ Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no
 
 Los nombres internos E1/E2 no son etiquetas de UI. Los chips no usan «sobreejecución», «subejecución» ni «anomalía». La frase de anomalía de los textos acordados se usa **solo en el detalle**, nunca en chips ni en la leyenda.
 
+### Contrato de presentación de marcas (#14)
+
+En `web/data/marcas.json`, el campo `calculo` contiene solo la explicación del cálculo: **NO incluye** la nota «Esto es una anomalía en los datos, no una acusación.». La UI agrega esa nota una sola vez, en una línea separada del detalle. Los textos completos de E1/E2 de abajo describen el detalle compuesto, no el contenido literal de `calculo`.
+
+El separador entre alcance y etiqueta del chip es «·», tanto para Programa como para Fila. El detalle de una marca de programa muestra «Programa completo: N filas de la jurisdicción …»: N cuenta todas las filas del programa, no códigos de partida distintos, y no cambia con los filtros de Unidad ni de Partida.
+
 ## E1
 
 Regla: `devengado > presupuesto_vigente`, en centavos, al grano de programa y solo en cierres definidos arriba.
 
-Chip: «Programa │ Devengado mayor que el vigente».
+Chip: «Programa · Devengado mayor que el vigente».
 
 Texto literal del detalle, para vigente positivo:
 
 > `Al cierre de <año>, el devengado de este programa (<$>) supera su presupuesto vigente (<$>) en <$> (<%>). Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
 
-Si vigente = 0 y devengado > 0, es E1 con el chip «Programa │ Devengado sin crédito vigente», **sin porcentaje**. No se define aquí un texto largo de detalle para ese caso: todavía no está acordado.
+Si vigente = 0 y devengado > 0, es E1 con el chip «Programa · Devengado sin crédito vigente», **sin porcentaje**. No se define aquí un texto largo de detalle para ese caso: todavía no está acordado.
 
 casos actuales: 0
 
@@ -34,7 +40,7 @@ Regla: `devengado / presupuesto_vigente < 50 %`, con vigente positivo, al mismo 
 
 El umbral fijo y público es **`umbral_e2` = 50 %**. Solo se ajusta con una decisión documentada. La constante de código todavía no existe: #16 debe leer `umbral_e2` de una sola constante, compartida por el cálculo y la UI, que coincida con este contrato.
 
-Chip: «Programa │ Devengó menos del 50 % del vigente».
+Chip: «Programa · Devengó menos del 50 % del vigente».
 
 Texto literal del detalle:
 
@@ -44,7 +50,7 @@ Texto literal del detalle:
 
 `PD` es una **marca de dato**, no una observación de ejecución. Regla: `pagado > devengado` en la misma fila y corte, comparación **estricta por centavo**, en cualquier mes (también 2026). No tiene tolerancia por monto o porcentaje ni se agrega por programa.
 
-Chip: «Fila │ Pagado mayor que devengado».
+Chip: «Fila · Pagado mayor que devengado».
 
 Línea de cálculo del detalle, separada de la nota, con centavos exactos y formato es-AR:
 

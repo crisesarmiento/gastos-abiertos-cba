@@ -164,7 +164,18 @@
               </select>
             </div>
           </div>
+          <!-- Capa de marcas: todo queda oculto y vacío salvo que marcas.json declare tipos activos (ver app.js). -->
+          <div class="mk-filter" id="mk-filter" hidden>
+            <label class="check"><input type="checkbox" id="mk-on"> <span>Con marcas</span></label>
+            <fieldset class="mk-tipos" id="mk-tipos" hidden></fieldset>
+          </div>
+          <p class="hint mk-count" id="mk-count" hidden></p>
         </div>
+        <p class="hint mk-note" id="mk-status" role="status" hidden></p>
+        <details class="mk-legend" id="mk-legend" hidden>
+          <summary id="mk-legend-sum"></summary>
+          <div id="mk-legend-body"></div>
+        </details>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de detalle, desplazable" id="detail-scroll">
           <table id="detail-table"></table>
         </div>
