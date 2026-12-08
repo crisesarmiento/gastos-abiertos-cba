@@ -54,7 +54,7 @@ Nota acordada para el detalle de la UI, no para chips ni leyenda:
 
 > En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.
 
-Con estos archivos, en el recorte actual la mayor diferencia es de $ 0,13 y 34 filas difieren en $ 0,01.
+Con estos archivos, en las seis vistas publicadas hay 73 filas con pagado mayor que devengado; la mayor diferencia es de $ 0,13 y 34 filas difieren en $ 0,01.
 
 ## Pendientes
 Ver README.
