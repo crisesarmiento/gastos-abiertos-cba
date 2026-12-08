@@ -942,10 +942,9 @@ try {
     await e1.locator('summary').click();
     const lineas = (await e1.locator('.det p').allInnerTexts()).map(clean);
     assert.ok(lineas.includes(`Cálculo: ${CALC_POS}`), lineas.join(' | '));
-    // Texto efectivamente renderizado: «Cálculo: … » y «Fuente: <archivo>.» (con punto), sin construirlo en el test.
-    assert.ok(lineas.some((l) => l.startsWith(`Fuente: ${corrAc25}. Portal de Transparencia`)), lineas.join(' | '));
+    assert.ok(lineas.some((l) => l.startsWith(`Fuente: ${corrAc25} · Portal de Transparencia`)), lineas.join(' | '));
     assert.ok(lineas.includes('Criterio: En el programa, la suma del devengado es mayor que la suma del presupuesto vigente (cortes de cierre). Ver el criterio'));
-    assert.ok(clean(await e1.locator('.det').innerText()).includes(`Cálculo: ${CALC_POS} Fuente: ${corrAc25}.`), 'compuesto con vigente');
+    assert.ok(clean(await e1.locator('.det').innerText()).includes(`Cálculo: ${CALC_POS} Fuente: ${corrAc25} · Portal de Transparencia`), 'compuesto con vigente');
     assert.equal(clean(await e1.locator('.det .nota').innerText()), nota);
     assert.equal(((await e1.locator('.det').innerText()).match(/anomal/gi) ?? []).length, 1);
     assert.equal(await e1.locator(`a[href="${CRIT}#e1"]`).count(), 1);
@@ -959,10 +958,9 @@ try {
     const l2 = (await chip.locator('.det p').allInnerTexts()).map(clean);
     assert.ok(l2.includes(`Cálculo: ${CALC_CERO}`));
     assert.ok(!/%/.test(l2.find((l) => l.startsWith('Cálculo:'))), 'sin %');
-    assert.ok(l2.some((l) => l.startsWith(`Fuente: ${corrAc25}. Portal de Transparencia`)), l2.join(' | '));
-    // El detalle compuesto leído del DOM: «Al cierre de 2025, … $ 0,00.» + «Fuente: <archivo>.»
+    assert.ok(l2.some((l) => l.startsWith(`Fuente: ${corrAc25} · Portal de Transparencia`)), l2.join(' | '));
     const compuesto = clean(await chip.locator('.det').innerText());
-    assert.ok(compuesto.includes(`Cálculo: ${CALC_CERO} Fuente: ${corrAc25}.`), compuesto);
+    assert.ok(compuesto.includes(`Cálculo: ${CALC_CERO} Fuente: ${corrAc25} · Portal de Transparencia`), compuesto);
     assert.equal(await chip.locator('.det .nota').count(), 1);
     assert.equal(clean(await chip.locator('.det .nota').innerText()), nota);
     assert.ok(!l2.some((l) => l.startsWith('Cálculo:') && l.includes('anomal')));
@@ -1060,6 +1058,22 @@ try {
   marcasBody.umbral40ceros = { version: 1, tipos_activos: ['PD', 'E1', 'E2'], umbral_e2: 40, marcas: [] };
   marcasBody.e2uno = { version: 1, tipos_activos: ['PD', 'E1', 'E2'], umbral_e2: 50, marcas: [e2Ac25[0]] };
   const sinPorcentajeViejo = (t) => !/50 %/.test(t);
+
+  await check('Fuente: PD, E1 y E2 usan la misma línea con « · » antes del Portal', async () => {
+    const sub = page.locator(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row`);
+    const fuente = async (id) => {
+      const chip = sub.locator(`.mk[data-id=${id}]`);
+      await chip.locator('summary').click();
+      return clean(await chip.locator('.det p').filter({ hasText: /^Fuente:/ }).innerText());
+    };
+    await open(desktop, 'e1dos', { programa: row754.programa, partida: '11' });
+    const pdFuente = await fuente('PD'), e1Fuente = await fuente('E1');
+    await open(desktop, 'umbral40', { programa: row754.programa, partida: '11' });
+    const e2Fuente = await fuente('E2');
+    assert.equal(pdFuente, `Fuente: ${corrAc25} · Portal de Transparencia`);
+    assert.equal(e1Fuente, pdFuente);
+    assert.equal(e2Fuente, pdFuente);
+  });
 
   await check('umbral_e2 distinto (40) en el contrato: etiqueta, criterio, filtro, leyenda y vacíos lo consumen', async () => {
     await open(desktop, 'umbral40', { programa: row754.programa, partida: '11' });

@@ -9,7 +9,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from gastos_abiertos.export_web import codigo_y_nombre, export, umbral_e2
+from gastos_abiertos.export_web import _marcas_e1, codigo_y_nombre, export, umbral_e2
 
 
 CLAVE_VIEJA = ("tipo", "ejercicio", "jur_codigo", "unidad", "programa", "partida_codigo")
@@ -265,6 +265,24 @@ def test_e1_agrupa_programas_por_corte_y_exporta_calculos_exactos(tmp_path):
     }
 
 
+@pytest.mark.parametrize("montos_nulos", [(None, 1), (100, None)], ids=["vigente", "devengado"])
+@pytest.mark.parametrize("nulo_primero", [True, False], ids=["primero", "ultimo"])
+def test_e1_excluye_programa_completo_si_una_partida_es_nula(montos_nulos, nulo_primero):
+    def partida(programa, codigo, vigente, devengado):
+        return ("AC", 2025, "2025-12-31", "101", "Jurisdicción", "01", programa, codigo,
+                "Partida", vigente, 0, devengado, 0, "4", "Finalidad", "40300", "Función")
+
+    incompleta = partida("1", "1", *montos_nulos)
+    completa = partida("1", "2", 100, 201)
+    cero = partida("2", "1", 0, 1)
+    filas = [incompleta, completa] if nulo_primero else [completa, incompleta]
+    assert _marcas_e1([*filas, cero]) == [{
+        "id": "E1", "alcance": "programa", "clave": "AC|2025|101|2",
+        "calculo": "Al cierre de 2025, este programa devengó $ 0,01 con un presupuesto vigente de $ 0,00.",
+        "sin_vigente": True,
+    }]
+
+
 def test_pd_publicado_coincide_con_el_ultimo_corte_del_csv():
     with (RAIZ / "data/processed/hecho_agregado.csv").open(encoding="utf-8-sig", newline="") as archivo:
         filas = list(csv.DictReader(archivo))
@@ -328,11 +346,14 @@ def diciembre_csv(agregado_csv):
         fecha = fila["fecha_corte"]
         ultimos[vista] = max(ultimos.get(vista, fecha), fecha)
 
+    def centavos(valor):
+        return int(Decimal(valor) * 100) if valor else None
+
     return [
         (
             f["tipo"], f["ejercicio"], f["fecha_corte"], f["jurisdiccion_codigo"],
             f["unidad"], f["programa"], f["partida_principal"],
-            int(Decimal(f["presupuesto_vigente"]) * 100), int(Decimal(f["devengado"]) * 100),
+            centavos(f["presupuesto_vigente"]), centavos(f["devengado"]),
         )
         for f in agregado_csv
         if f["fecha_corte"] == ultimos[f["tipo"], f["ejercicio"]] and f["fecha_corte"][5:7] == "12"
@@ -347,6 +368,8 @@ def test_e1_publicado_coincide_con_el_recalculo_independiente_del_csv(agregado_c
 
     esperadas = Counter()
     for clave, valores in partidas.items():
+        if any(vigente is None or devengado is None for vigente, devengado in valores):
+            continue
         vigentes, devengados = zip(*valores)
         if 0 <= sum(vigentes) < sum(devengados):
             esperadas["|".join(clave)] += 1

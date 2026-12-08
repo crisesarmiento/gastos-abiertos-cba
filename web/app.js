@@ -437,7 +437,7 @@
       '<div class="det">' + alc +
       '<p><strong>Criterio:</strong> ' + esc(mkT(m.id, 'criterio')) + ' <a href="' + g.url + '" target="_blank" rel="noopener noreferrer">Ver el criterio</a></p>' +
       '<p><strong>Cálculo:</strong> ' + esc(m.calculo) + '</p>' +
-      '<p>Fuente: ' + esc(fuente) + (m.id === 'E1' ? '. ' : ' · ') + '<a href="' + esc(META.fuente) + '" target="_blank" rel="noopener noreferrer">Portal de Transparencia</a></p>' +
+      '<p>Fuente: ' + esc(fuente) + ' · <a href="' + esc(META.fuente) + '" target="_blank" rel="noopener noreferrer">Portal de Transparencia</a></p>' +
       '<p class="nota">' + esc(g.nota || MK_NOTA) + '</p>' +
       '<p>¿Algo no coincide? <a href="' + ISSUES + '" target="_blank" rel="noopener noreferrer">Avisá en Issues</a></p></div></details>';
   }
