@@ -37,7 +37,7 @@ Ejemplo mayor: AC 2026, jurisdicción 115 (Agencia Córdoba de Inversión y Fina
 
 ## Límites de las observaciones
 
-Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). `PD` se publica en Detalle; E1 y E2 siguen como contrato documental, sin cálculo publicado.
+Las reglas y su recálculo están en [Criterios de observaciones y marcas de dato](criterios-observaciones.md). `PD` y E1 se publican en Detalle; E2 sigue como contrato documental, sin cálculo publicado.
 
 - **Vigente negativo:** queda fuera de E1/E2 y no se marca como observación de ejecución. La regla se conserva aunque el CSV actual no tenga filas con `presupuesto_vigente < 0`.
 - **Cortes que no son de cierre (`mes ≠ 12`):** no se marcan E1 ni E2, incluido el corte de junio de 2026. La comparación es por programa, no por partida; `PD` sí admite cualquier mes.

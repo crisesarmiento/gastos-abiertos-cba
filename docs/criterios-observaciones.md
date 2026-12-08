@@ -1,6 +1,6 @@
 # Criterios de observaciones y marcas de dato
 
-Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). `PD` se publica en Detalle; E1 y E2 siguen como contrato documental, sin cálculo publicado.
+Contrato de documentación para #13, #14, #15 y #16. Este proyecto es cívico no oficial; la fuente es el Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar). `PD` y E1 se publican en Detalle; E2 sigue como contrato documental, sin cálculo publicado.
 
 ## Alcance y cálculo común
 
@@ -36,7 +36,11 @@ Texto literal del detalle, para vigente positivo:
 
 > `Al cierre de <año>, el devengado de este programa (<$>) supera su presupuesto vigente (<$>) en <$> (<%>). Fuente: <archivo>. Esto es una anomalía en los datos, no una acusación.`
 
-Si vigente = 0 y devengado > 0, es E1 con el chip «Programa · Devengado sin crédito vigente», **sin porcentaje**. No se define aquí un texto largo de detalle para ese caso: todavía no está acordado.
+Si vigente = 0 y devengado > 0, es E1 con el chip «Programa · Devengado sin crédito vigente», **sin porcentaje**. Texto literal del detalle:
+
+> `Al cierre de <año>, este programa devengó <$> con un presupuesto vigente de $ 0,00. Fuente: <archivo>.`
+
+La nota «Esto es una anomalía en los datos, no una acusación.» la agrega la UI en su propia línea, como con las otras marcas; no es parte de `calculo`.
 
 casos actuales: 0
 
