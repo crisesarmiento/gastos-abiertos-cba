@@ -1,15 +1,42 @@
 import json
+import os
 from pathlib import Path
 
 import duckdb
 import pytest
 
-from gastos_abiertos.export_web import export
+from gastos_abiertos.export_web import codigo_y_nombre, export
 
 
 CLAVE_VIEJA = ("tipo", "ejercicio", "jur_codigo", "unidad", "programa", "partida_codigo")
 CLAVE_WEB = (*CLAVE_VIEJA, "finalidad_cod", "funcion_cod")
-DB_REAL = Path("/home/csarmiento/Projects/gastos-abiertos-cba/data/processed/gastos.duckdb")
+DB_REAL = Path(__file__).resolve().parents[1] / os.getenv("GASTOS_DB", "data/processed/gastos.duckdb")
+
+
+@pytest.mark.parametrize(("valor", "esperado"), [
+    (None, ("", "(en blanco)")),
+    ("None - (en blanco)", ("", "(en blanco)")),
+    ("None - None", ("", "(en blanco)")),
+    ("4 - Servicios económicos", ("4", "Servicios económicos")),
+    ("40600 - Actividad - Otras", ("40600", "Actividad - Otras")),
+    ("Transporte", ("", "Transporte")),
+    ("  Actividad-Otras  ", ("", "  Actividad-Otras  ")),
+])
+def test_codigo_y_nombre(valor, esperado):
+    assert codigo_y_nombre(valor) == esperado
+
+
+@pytest.mark.parametrize(("valor", "error"), [
+    (123, TypeError),
+    (b"4 - Transporte", TypeError),
+    ("", ValueError),
+    (" \t ", ValueError),
+    (" - ", ValueError),
+])
+def test_codigo_y_nombre_falla_con_valor_no_interpretable(valor, error):
+    with pytest.raises(error) as exc:
+        codigo_y_nombre(valor)
+    assert repr(valor) in str(exc.value)
 
 
 def crear_base(db, *, invertida=False):
@@ -97,7 +124,7 @@ def test_export_estable_con_distinto_orden_de_insercion(datos_exportados, tmp_pa
 
 def test_clave_web_unica_en_export_real(tmp_path):
     if not DB_REAL.is_file():
-        pytest.skip("No está la base real de DuckDB del checkout principal")
+        pytest.skip("No está la base real de DuckDB (ruta por defecto o GASTOS_DB)")
     cantidad = export(db=str(DB_REAL), out=tmp_path)
     filas = leer_filas(tmp_path)
     assert cantidad == len(filas) > 0

@@ -4,11 +4,17 @@ from pathlib import Path
 import duckdb
 
 def codigo_y_nombre(valor):
-    # Los dos rótulos de origen sin código se exportan con el mismo nombre.
-    if valor in (None, "None - (en blanco)", "None - None"):
+    if valor is None:
         return "", "(en blanco)"
-    codigo, nombre = valor.split(" - ", 1)
-    return codigo, nombre
+    if not isinstance(valor, str):
+        raise TypeError(f"Se esperaba texto o None, se recibió {valor!r}")
+    # Los dos rótulos de origen sin código se exportan con el mismo nombre.
+    if valor in ("None - (en blanco)", "None - None"):
+        return "", "(en blanco)"
+    codigo, separador, nombre = valor.partition(" - ")
+    if not codigo.strip() and not nombre.strip():
+        raise ValueError(f"No se puede interpretar como código y nombre: {valor!r}")
+    return (codigo, nombre) if separador else ("", valor)
 
 def export(db="data/processed/gastos.duckdb", out="web/data"):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)

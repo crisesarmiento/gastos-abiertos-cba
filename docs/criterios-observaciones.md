@@ -22,6 +22,8 @@ Las dos dimensiones finales usan **códigos**, no nombres: una misma función pu
 
 `gastos.json` publica `finalidad_cod` / `finalidad` y `funcion_cod` / `funcion` como código y nombre por separado. El código es el texto anterior a « - ». Tanto `None - (en blanco)` como `None - None` se representan con código `""` y nombre `(en blanco)`. La clave de programa no cambia (`tipo|ejercicio|jur_codigo|programa`). El contrato conserva `version: 1`; sin tipos activos, `marcas.json` sigue siendo `{"version":1,"tipos_activos":[],"marcas":[]}` y no publica observaciones.
 
+Finalidad y función se muestran tal como vienen en la fuente, sin completar ni inferir clasificaciones. «(en blanco)» indica que falta el código en el archivo oficial, no un dato generado por nosotros. Un texto con contenido sin el separador « - » se conserva íntegro como nombre, con código `""`.
+
 El separador entre alcance y etiqueta del chip es «·», tanto para Programa como para Fila. El detalle de una marca de programa muestra «Programa completo: N filas de la jurisdicción …»: N cuenta todas las filas del programa, no códigos de partida distintos, y no cambia con los filtros de Unidad ni de Partida.
 
 ## E1

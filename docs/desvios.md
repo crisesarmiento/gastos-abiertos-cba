@@ -43,6 +43,7 @@ Las reglas y su recálculo están en [Criterios de observaciones y marcas de dat
 - **Cortes que no son de cierre (`mes ≠ 12`):** no se marcan E1 ni E2, incluido el corte de junio de 2026. La comparación es por programa, no por partida; `PD` sí admite cualquier mes.
 - **Crédito original (E3):** `hecho_agregado.csv` no tiene esa columna. «Vigente vs original» queda como pedido de datos, no como criterio activo.
 - **Publicidad:** solo hay `partida_principal`, no subpartidas; estos datos no permiten identificarla.
+- **Finalidad y función:** se muestran tal como vienen en la fuente, sin completar ni inferir clasificaciones. «(en blanco)» significa que falta el código en el archivo oficial; no es un dato generado por nosotros.
 - **Fuentes faltantes:** Cumplimiento y Prioridades necesitan datos nuevos (Ley 8803, Boletín Oficial); Municipio necesita una fuente nueva. Son pedidos de datos, no criterios activos ni gestiones formales de esta PR. Se mantienen los Pendientes del README.
 
 ### Pagado mayor que devengado
