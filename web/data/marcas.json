@@ -1,7 +1,8 @@
 {
  "version": 1,
  "tipos_activos": [
-  "PD"
+  "PD",
+  "E1"
  ],
  "marcas": [
   {

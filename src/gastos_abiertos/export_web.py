@@ -41,6 +41,41 @@ def _marcas_pd(filas):
         })
     return marcas
 
+def _marcas_e1(filas):
+    # El export ya trae solo el último corte por tipo y ejercicio, en centavos.
+    programas = {}
+    for tipo, ejercicio, fecha, jur, _, _, programa, _, _, vigente, _, devengado, *_ in filas:
+        if fecha[5:7] != "12":
+            continue
+        totales = programas.setdefault((tipo, ejercicio, jur, programa), [0, 0])
+        totales[0] += vigente or 0
+        totales[1] += devengado or 0
+
+    marcas = []
+    # El orden de inserción conserva la primera aparición del programa en el export.
+    for programa, (vigente, devengado) in programas.items():
+        if vigente < 0 or devengado <= vigente:
+            continue
+        ejercicio = programa[1]
+        marca = {
+            "id": "E1",
+            "alcance": "programa",
+            "clave": "|".join(str(v) if v is not None else "" for v in programa),
+        }
+        if vigente == 0:
+            marca["calculo"] = (f"Al cierre de {ejercicio}, este programa devengó {_pesos(devengado)} "
+                                "con un presupuesto vigente de $ 0,00.")
+            marca["sin_vigente"] = True
+        else:
+            diferencia = devengado - vigente
+            decimas = diferencia * 1000 // vigente
+            entero, decimal = divmod(decimas, 10)
+            porcentaje = f"{entero},{decimal} %" if decimas else "menos de 0,1 %"
+            marca["calculo"] = (f"Al cierre de {ejercicio}, el devengado de este programa ({_pesos(devengado)}) "
+                                f"supera su presupuesto vigente ({_pesos(vigente)}) en {_pesos(diferencia)} ({porcentaje}).")
+        marcas.append(marca)
+    return marcas
+
 def export(db="data/processed/gastos.duckdb", out="web/data"):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     c = duckdb.connect(db, read_only=True)
@@ -89,7 +124,7 @@ def export(db="data/processed/gastos.duckdb", out="web/data"):
     }
     (out / "gastos.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
-    marcas = {"version": 1, "tipos_activos": ["PD"], "marcas": _marcas_pd(filas)}
+    marcas = {"version": 1, "tipos_activos": ["PD", "E1"], "marcas": _marcas_pd(filas) + _marcas_e1(filas)}
     (out / "marcas.json").write_text(json.dumps(marcas, ensure_ascii=False, indent=1))
     return len(rows)
 

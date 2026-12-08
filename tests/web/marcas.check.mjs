@@ -305,7 +305,9 @@ try {
   await check('Estado vacío del filtro (2026) y «Quitar el filtro» devuelve el foco', async () => {
     await open(desktop, 'e2', { ejercicio: 2026, marcas: '1' });
     const empty = await text('#detail-table .empty');
-    assert.match(empty, /^No hay filas con observaciones de ejecución en este recorte \(AC · 2026\)\. Es un resultado sobre estos archivos, no una conclusión\./);
+    // #15: antes «No hay filas con observaciones de ejecución en este recorte (AC · 2026)…»; esa frase ya no se usa en ningún lado.
+    assert.match(empty, /^No hay filas con marcas en este recorte \(AC · 2026\)\. Es un resultado sobre estos archivos, no una conclusión\./);
+    assert.doesNotMatch(empty, /observaciones de ejecución/);
     assert.match(empty, /solo en cierres de diciembre/);
     assert.ok(!/anomal/i.test(empty));
     const btn = page.locator('#detail-table .mk-clear');
@@ -648,8 +650,10 @@ try {
 
   await check('E1 sin marcas en AC 2025: estado vacío y «Quitar el filtro»', async () => {
     await open(desktop, 'e1vacio', { marcas: '1' });
-    assert.match(await text('#detail-table .empty'), /^No hay filas con observaciones de ejecución en este recorte \(AC · 2025\)\. Es un resultado sobre estos archivos, no una conclusión\./);
-    assert.match(await text('#mk-count'), /^0 filas con observaciones \(0 programas\)/);
+    // #15 (Cabildo): antes «No hay filas con observaciones de ejecución en este recorte (AC · 2025)…» y «0 filas con observaciones (0 programas)».
+    assert.equal(await text('#detail-table .empty'), 'No hay programas con devengado mayor que el vigente en este recorte. Quitar el filtro');
+    assert.equal(await text('#mk-count'), '0 filas con marcas en este recorte. El filtro cuenta filas.');
+    assert.equal(await page.locator('#mk-tipos input[data-mk-tipo=E1]').isDisabled(), true);
     await page.locator('#detail-table .mk-clear').click();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'mk-on');
     assert.match(await text('#pg-info'), /de 1\.030 /);
@@ -722,28 +726,33 @@ try {
 
   await check('PD real: filtro «Con marcas» cuenta filas con texto de marcas (sin «observaciones» ni «programas»)', async () => {
     await open(desktop, 'real', { marcas: '1' });
+    // #15: con PD + E1 activos (datos reales) cambian leyenda, filtro y estado vacío; el texto anterior de #25 era el de solo PD.
     assert.match(await text('#pg-info'), /de 32 · página 1 de 2$/);
     assert.equal(await text('#mk-count'), '32 filas con marcas en este recorte. El filtro cuenta filas.');
-    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.dataset.mkTipo)), ['PD']);
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.dataset.mkTipo)), ['PD', 'E1'], 'orden PD → E1; E2 no aparece');
     await page.locator('#mk-legend summary').click();
     const ley = await text('#mk-legend-body');
-    assert.doesNotMatch(ley, /Observaciones de ejecución|E1|E2|anomal/i);
-    assert.equal(await page.locator('#mk-legend-count').count(), 0);
-    // Textos de Cabildo (PO): etiqueta con conteo en filas y leyenda literal, sin mención de E1/E2.
-    assert.equal(await text('#mk-tipos label'), 'Pagado mayor que devengado (32 filas)');
-    assert.equal(await text('#mk-legend-pd'), 'Observaciones en este recorte: 32 filas con pagado mayor que devengado. Las observaciones por programa (devengado frente al vigente) todavía no se calculan.');
-    assert.equal(await page.locator('#mk-tipos input').count(), 1, 'tipos inactivos (E1/E2) no aparecen');
+    assert.doesNotMatch(ley, /Observaciones de ejecución|E2|anomal|sobreejecuci/i);
+    assert.equal(await page.locator('#mk-legend-pd').count(), 0);
+    assert.deepEqual(await page.locator('#mk-tipos label').allInnerTexts(), ['Pagado mayor que devengado (32 filas)', 'Devengado mayor que el vigente (0 programas)']);
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.disabled)), [false, true], 'E1 con 0 programas: visible pero deshabilitada');
+    assert.equal(await text('#mk-legend-count'), 'Observaciones en este recorte: 32 filas con pagado mayor que devengado y 0 programas con devengado mayor que el vigente. La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula.');
     await open(desktop, 'real', { tipo: 'EMAEE', ejercicio: 2024, marcas: '1' });
     await page.locator('#mk-legend summary').click();
-    assert.equal(await text('#mk-legend-pd'), 'Observaciones en este recorte: 0 filas con pagado mayor que devengado.');
-    assert.equal(await text('#mk-tipos label'), 'Pagado mayor que devengado (0 filas)');
-    await open(desktop, 'real', { tipo: 'EMAEE', ejercicio: 2024, marcas: '1' });
-    const vacio = await text('#detail-table .empty');
-    assert.match(vacio, /^No hay filas con marcas en este recorte \(EMAEE · 2024\)\./);
-    assert.doesNotMatch(vacio, /observaciones/i);
+    assert.match(await text('#mk-legend-count'), /^Observaciones en este recorte: 0 filas con pagado mayor que devengado y 0 programas con devengado mayor que el vigente\./);
+    assert.deepEqual(await page.locator('#mk-tipos label').allInnerTexts(), ['Pagado mayor que devengado (0 filas)', 'Devengado mayor que el vigente (0 programas)']);
+    assert.equal(await text('#detail-table .empty'), 'En este recorte no hay filas con pagado mayor que devengado ni programas con devengado mayor que el vigente. La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula. Quitar el filtro');
+    // Solo PD tildado y 0 filas en un cierre (hueco de Cabildo). E1 está deshabilitada con 0 programas, por eso se entra por el hash.
+    await open(desktop, 'real', { tipo: 'EMAEE', ejercicio: 2024, marcas: '1', marcas_tipos: 'PD' });
+    assert.equal(await text('#detail-table .empty'), 'No hay filas con pagado mayor que devengado en este recorte. Quitar el filtro');
     await open(desktop, 'real', { ejercicio: 2026, marcas: '1' });
     assert.match(await text('#pg-info'), /de 22 /);
     assert.equal(await page.locator('.mk[data-id=E1], .mk[data-id=E2]').count(), 0);
+    await page.locator('#mk-legend summary').click();
+    assert.equal(await text('#mk-legend-count'), 'Observaciones en este recorte: 22 filas con pagado mayor que devengado. Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de junio.');
+    assert.equal(await text('#mk-tipos label:has([data-mk-tipo=E1])'), 'Devengado mayor que el vigente (no se evalúa en este corte)');
+    assert.equal(await page.locator('#mk-tipos input[data-mk-tipo=E1]').isDisabled(), true);
+    assert.ok(!/0 programas/.test(await text('#mk-filter') + await text('#mk-legend-body')), '«0 programas» nunca en un corte de junio');
   });
 
   await check('PD real: cálculo y nota literales (docs y UI), «anomalía» una sola vez por detalle', async () => {
@@ -843,6 +852,186 @@ try {
         contraste: Object.fromEntries(['sum', 'nota', 'calc'].map((k) => [k, Number(contrast(m[k][0], m[k][1]).toFixed(2))])),
       };
     }
+  });
+
+  // ---- E1 (#15): recálculo independiente sobre gastos.json y fixtures de UI (los de reglas de borde y truncado viven en tests/test_export_web.py) ----
+  const marcasPublicadas = JSON.parse(await readFile(`${web}data/marcas.json`, 'utf8'));
+  await check('E1 real: tipos_activos [PD, E1], 0 marcas E1, recálculo independiente en BigInt = 0 en los cuatro cierres', async () => {
+    assert.deepEqual(marcasPublicadas.tipos_activos, ['PD', 'E1']);
+    assert.equal(marcasPublicadas.marcas.filter((m) => m.id === 'E1').length, 0);
+    assert.equal(marcasPublicadas.marcas.filter((m) => m.id === 'PD').length, 73);
+    assert.ok(!marcasPublicadas.marcas.some((m) => m.id === 'E2'));
+    const cierres = new Set([...programs.values()].map((e) => `${e.r.tipo}-${e.r.ejercicio}`));
+    assert.deepEqual([...cierres].sort(), ['AC-2024', 'AC-2025', 'EMAEE-2024', 'EMAEE-2025']);
+    const e1 = [...programs].filter(([, e]) => e.d > e.v && e.v >= 0n).map(([k]) => k);
+    assert.deepEqual(e1, []);
+    const E2P = 'La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula.';
+    const porVista = {};
+    for (const [tipo, ejercicio] of [['AC', 2024], ['AC', 2025], ['EMAEE', 2024], ['EMAEE', 2025], ['AC', 2026], ['EMAEE', 2026]]) {
+      const v = `${tipo}-${ejercicio}`, cierre = ejercicio !== 2026, n = EXPECTED_PD[v] ?? 0;
+      await open(desktop, 'real', { tipo, ejercicio, marcas: '1' });
+      await page.locator('#mk-legend summary').click();
+      const f = n === 1 ? 'fila' : 'filas';
+      const leyenda = await text('#mk-legend-count');
+      const filtro = await page.locator('#mk-tipos label').allInnerTexts();
+      const orden = await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => [x.dataset.mkTipo, x.disabled]));
+      assert.deepEqual(orden, [['PD', false], ['E1', true]], `${v}: orden PD → E1, E1 visible y deshabilitada`);
+      assert.equal(await page.locator('.mk[data-id=E1]').count(), 0, `${v}: sin chips E1`);
+      if (cierre) {
+        assert.equal(leyenda, `Observaciones en este recorte: ${n} ${f} con pagado mayor que devengado y 0 programas con devengado mayor que el vigente. ${E2P}`, v);
+        assert.deepEqual(filtro, [`Pagado mayor que devengado (${n} ${f})`, 'Devengado mayor que el vigente (0 programas)'], v);
+      } else {
+        assert.equal(leyenda, `Observaciones en este recorte: ${n} ${f} con pagado mayor que devengado. Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de junio.`, v);
+        assert.deepEqual(filtro, [`Pagado mayor que devengado (${n} ${f})`, 'Devengado mayor que el vigente (no se evalúa en este corte)'], v);
+        assert.ok(!/0 programas/.test(leyenda + filtro.join(' ') + await text('#mk-legend-body')), `${v}: «0 programas» nunca en junio`);
+      }
+      if (n === 0) {
+        const vacio = await text('#detail-table .empty');
+        assert.equal(vacio, cierre
+          ? `En este recorte no hay filas con pagado mayor que devengado ni programas con devengado mayor que el vigente. ${E2P} Quitar el filtro`
+          : 'En este recorte no hay filas con pagado mayor que devengado. Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de junio. Quitar el filtro', v);
+        assert.ok(!/0 programas/.test(vacio) || cierre);
+      }
+      porVista[v] = { filasPD: n, programasE1: cierre ? 0 : 'no se evalúa', leyenda, filtro, e1Deshabilitada: true };
+    }
+    await open(desktop, 'real', { marcas: '1' });
+    assert.equal(await page.locator('.mk[data-id=E1]').count(), 0);
+    report.casos.e1Real = { cierres: [...cierres].sort(), programasE1: e1.length, porVista };
+  });
+
+  const rowsAc25 = rows.filter((r) => r.tipo === 'AC' && r.ejercicio === 2025);
+  const progA = progKey(row754), rowsA = rowsAc25.filter((r) => progKey(r) === progA);
+  const pdProgs = new Set(pdReal.map(progKey));
+  const rowB = rowsAc25.find((r) => progKey(r) !== progA && !pdProgs.has(progKey(r)));
+  const progB = progKey(rowB), rowsB = rowsAc25.filter((r) => progKey(r) === progB);
+  const CALC_POS = 'Al cierre de 2025, el devengado de este programa ($ 1.010,00) supera su presupuesto vigente ($ 1.000,00) en $ 10,00 (1,0 %).';
+  const CALC_CERO = 'Al cierre de 2025, este programa devengó $ 500,00 con un presupuesto vigente de $ 0,00.';
+  const pdFix = { id: 'PD', alcance: 'fila', clave: pd[0].clave, calculo: 'Fixture de PD.' };
+  marcasBody.e1dos = { version: 1, tipos_activos: ['PD', 'E1'], marcas: [pdFix,
+    { id: 'E1', alcance: 'programa', clave: progA, calculo: CALC_POS },
+    { id: 'E1', alcance: 'programa', clave: progB, sin_vigente: true, calculo: CALC_CERO }] };
+  marcasBody.e1uno = { version: 1, tipos_activos: ['PD', 'E1'], marcas: [pdFix, { id: 'E1', alcance: 'programa', clave: progA, calculo: CALC_POS }] };
+  marcasBody.e1ceros = { version: 1, tipos_activos: ['PD', 'E1'], marcas: [] };
+  const corrAc25 = [].concat(meta.corridas?.['AC-2025'] ?? []).map((s) => s.split('::').pop()).join('; ');
+  const nota = 'Esto es una anomalía en los datos, no una acusación.';
+
+  await check('E1 fixture: chips «Programa · Devengado mayor que el vigente» / «sin crédito vigente», detalle compuesto, nota una vez, orden PD → E1', async () => {
+    await open(desktop, 'e1dos', { programa: row754.programa, partida: '11' });
+    const sub = page.locator(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row`);
+    assert.deepEqual(await sub.locator('.mk').evaluateAll((e) => e.map((x) => x.dataset.id)), ['PD', 'E1'], 'co-ocurrencia: PD y luego E1');
+    assert.equal(await text(`#detail-table tr[data-row-key="${pd[0].clave}"] + tr.marks-row .mk[data-id=E1] summary`), 'Marca: ⓘ Programa · Devengado mayor que el vigente');
+    const e1 = sub.locator('.mk[data-id=E1]');
+    await e1.locator('summary').click();
+    const lineas = (await e1.locator('.det p').allInnerTexts()).map(clean);
+    assert.ok(lineas.includes(`Cálculo: ${CALC_POS}`), lineas.join(' | '));
+    // Texto efectivamente renderizado: «Cálculo: … » y «Fuente: <archivo>.» (con punto), sin construirlo en el test.
+    assert.ok(lineas.some((l) => l.startsWith(`Fuente: ${corrAc25}. Portal de Transparencia`)), lineas.join(' | '));
+    assert.ok(lineas.includes('Criterio: En el programa, la suma del devengado es mayor que la suma del presupuesto vigente (cortes de cierre). Ver el criterio'));
+    assert.ok(clean(await e1.locator('.det').innerText()).includes(`Cálculo: ${CALC_POS} Fuente: ${corrAc25}.`), 'compuesto con vigente');
+    assert.equal(clean(await e1.locator('.det .nota').innerText()), nota);
+    assert.equal(((await e1.locator('.det').innerText()).match(/anomal/gi) ?? []).length, 1);
+    assert.equal(await e1.locator(`a[href="${CRIT}#e1"]`).count(), 1);
+    assert.ok((await e1.locator('.det').innerText()).includes('¿Algo no coincide? Avisá en Issues'));
+    assert.ok(!(await e1.locator('.det').innerText()).includes('%') || !/\(0,0 %\)/.test(await e1.locator('.det').innerText()));
+    // Sin vigente: chip distinto, sin porcentaje, nota en su propia línea.
+    await open(desktop, 'e1dos', { programa: rowB.programa, jur: rowB.jur_codigo });
+    const chip = page.locator('#detail-table tr.marks-row .mk[data-id=E1]').first();
+    assert.equal(clean(await chip.locator('summary').innerText()), 'Marca: ⓘ Programa · Devengado sin crédito vigente');
+    await chip.locator('summary').click();
+    const l2 = (await chip.locator('.det p').allInnerTexts()).map(clean);
+    assert.ok(l2.includes(`Cálculo: ${CALC_CERO}`));
+    assert.ok(!/%/.test(l2.find((l) => l.startsWith('Cálculo:'))), 'sin %');
+    assert.ok(l2.some((l) => l.startsWith(`Fuente: ${corrAc25}. Portal de Transparencia`)), l2.join(' | '));
+    // El detalle compuesto leído del DOM: «Al cierre de 2025, … $ 0,00.» + «Fuente: <archivo>.»
+    const compuesto = clean(await chip.locator('.det').innerText());
+    assert.ok(compuesto.includes(`Cálculo: ${CALC_CERO} Fuente: ${corrAc25}.`), compuesto);
+    assert.equal(await chip.locator('.det .nota').count(), 1);
+    assert.equal(clean(await chip.locator('.det .nota').innerText()), nota);
+    assert.ok(!l2.some((l) => l.startsWith('Cálculo:') && l.includes('anomal')));
+    // Todas las filas del programa llevan la misma marca.
+    assert.equal(await page.locator('#detail-table tr.marks-row .mk[data-id=E1]').count(), Math.min(rowsB.length, 25));
+  });
+
+  await check('E1 fixture: leyenda, filtro (orden PD → E1, habilitado), conteo por programas, singular y estado de filtro', async () => {
+    const nA = rowsA.length, nB = rowsB.length;
+    await open(desktop, 'e1dos', { marcas: '1' });
+    assert.deepEqual(await page.locator('#mk-tipos label').allInnerTexts(), ['Pagado mayor que devengado (1 fila)', 'Devengado mayor que el vigente (2 programas)']);
+    assert.deepEqual(await page.locator('#mk-tipos input').evaluateAll((e) => e.map((x) => x.disabled)), [false, false]);
+    await page.locator('#mk-legend summary').click();
+    assert.equal(await text('#mk-legend-count'), 'Observaciones en este recorte: 1 fila con pagado mayor que devengado y 2 programas con devengado mayor que el vigente. La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula.');
+    const union = new Set([...rowsA, ...rowsB].map(key));
+    assert.equal(await text('#mk-count'), `${union.size} filas con marcas en este recorte. El filtro cuenta filas.`);
+    assert.match(await text('#pg-info'), new RegExp(`de ${union.size} `));
+    // M cuenta programas, no filas (programa con varias partidas = 1)
+    assert.ok(nA + nB > 2);
+    await open(desktop, 'e1uno', { marcas: '1' });
+    assert.equal(await text('#mk-tipos label:has([data-mk-tipo=E1])'), 'Devengado mayor que el vigente (1 programa)');
+    await page.locator('#mk-legend summary').click();
+    assert.match(await text('#mk-legend-count'), /^Observaciones en este recorte: 1 fila con pagado mayor que devengado y 1 programa con devengado mayor que el vigente\./);
+    // Con solo E1 tildado quedan las filas del programa; con solo PD, 1 fila.
+    await page.locator('#mk-tipos input[data-mk-tipo="PD"]').uncheck();
+    assert.match(await text('#pg-info'), new RegExp(`de ${rowsA.length} `));
+    await page.locator('#mk-tipos input[data-mk-tipo="PD"]').check();
+    await page.locator('#mk-tipos input[data-mk-tipo="E1"]').uncheck();
+    assert.match(await text('#pg-info'), /Filas 1–1 de 1 /);
+    // Con el filtro apagado Detalle queda igual que sin marcas.
+    await open(desktop, 'prod'); const base = await firstLast();
+    await open(desktop, 'e1dos'); assert.deepEqual(await firstLast(), base);
+  });
+
+  await check('E1 fixture: corte de junio (2026) y cierres en 0: leyenda, filtro y estados vacíos con los textos de Cabildo', async () => {
+    marcasBody.e1ceros.marcas = [];
+    await open(desktop, 'e1ceros', { ejercicio: 2026, marcas: '1' });
+    assert.equal(await text('#mk-tipos label:has([data-mk-tipo=E1])'), 'Devengado mayor que el vigente (no se evalúa en este corte)');
+    assert.equal(await page.locator('#mk-tipos input[data-mk-tipo=E1]').isDisabled(), true);
+    assert.equal(await text('#detail-table .empty'), 'En este recorte no hay filas con pagado mayor que devengado. Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de junio. Quitar el filtro');
+    await page.locator('#mk-legend summary').click();
+    assert.equal(await text('#mk-legend-count'), 'Observaciones en este recorte: 0 filas con pagado mayor que devengado. Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de junio.');
+    const todo = await text('#mk-filter') + ' ' + await text('#detail-table .empty');
+    assert.ok(!/0 programas/.test(todo), '«0 programas» no aparece en junio');
+    for (const [tipo, ejercicio] of [['AC', 2025], ['EMAEE', 2025]]) {
+      await open(desktop, 'e1ceros', { tipo, ejercicio, marcas: '1' });
+      assert.equal(await text('#detail-table .empty'), 'En este recorte no hay filas con pagado mayor que devengado ni programas con devengado mayor que el vigente. La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula. Quitar el filtro');
+      assert.ok(!/observaciones de ejecución|anomal/i.test(await text('#detail-table .empty') + await text('#mk-filter')));
+      assert.equal(await page.locator('#mk-tipos input[data-mk-tipo=E1]').isDisabled(), true);
+    }
+    // El filtro E1 solo, en 0: texto propio.
+    await open(desktop, 'e1ceros', { marcas: '1', marcas_tipos: 'E1' });
+    assert.equal(await text('#detail-table .empty'), 'No hay programas con devengado mayor que el vigente en este recorte. Quitar el filtro');
+    // Ningún texto de leyenda ni de chips usa «anomalía» fuera de .det .nota.
+    await open(desktop, 'e1dos', { marcas: '1' });
+    await page.locator('#mk-legend summary').click();
+    const fuera = await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('.det .nota, script').forEach((n) => n.remove()); return c.textContent; });
+    assert.ok(!/anomal|sobreejecuci/i.test(fuera) && !/No hay filas con observaciones de ejecución/.test(fuera));
+  });
+
+  await check('E1 fixture mobile 390×844 y 320×700 + teclado: chip dentro de la tarjeta, sin overflow, contraste ≥ 4,5, 44 px', async () => {
+    for (const size of [mobile, [320, 700]]) {
+      await open(size, 'e1dos', { programa: rowB.programa, jur: rowB.jur_codigo });
+      const card = page.locator('#detail-cards li.card').first();
+      const chip = card.locator('.mk[data-id=E1]');
+      await chip.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await chip.evaluate((d) => d.open), true, 'Enter abre');
+      const m = await page.evaluate(() => {
+        const c = document.querySelector('#detail-cards li.card'), ch = c.querySelector('.mk[data-id=E1]');
+        const cr = c.getBoundingClientRect(), hr = ch.getBoundingClientRect();
+        const col = (el) => { const cs = getComputedStyle(el); let bg = cs.backgroundColor, n = el; while (/rgba\(.*, 0\)|transparent/.test(bg) && n.parentElement) { n = n.parentElement; bg = getComputedStyle(n).backgroundColor; } return [cs.color, bg]; };
+        return { dentro: c.contains(ch) && hr.left >= cr.left - 0.5 && hr.right <= cr.right + 0.5, overflow: document.documentElement.scrollWidth - innerWidth,
+          alto: ch.querySelector('summary').getBoundingClientRect().height, detRight: ch.querySelector('.det').getBoundingClientRect().right,
+          sum: col(ch.querySelector('summary')), nota: col(ch.querySelector('.det .nota')), calc: col(ch.querySelector('.det p:nth-child(3)')) };
+      });
+      assert.ok(m.dentro, 'chip fuera de la tarjeta'); assert.ok(m.overflow <= 0, `overflow ${m.overflow}`); assert.ok(m.alto >= 44, `alto ${m.alto}`);
+      assert.ok(m.detRight <= size[0] + 0.5);
+      for (const k of ['sum', 'nota', 'calc']) assert.ok(contrast(m[k][0], m[k][1]) >= 4.5, `contraste ${k} ${size[0]}`);
+      await page.keyboard.press('Space');
+      assert.equal(await chip.evaluate((d) => d.open), false, 'Espacio cierra');
+      report.casos[`e1Mobile-${size[0]}`] = { overflow: m.overflow, summaryAlto: m.alto, detRight: m.detRight, contraste: Object.fromEntries(['sum', 'nota', 'calc'].map((k) => [k, Number(contrast(m[k][0], m[k][1]).toFixed(2))])) };
+    }
+    // Desktop: contraste y alto del chip E1 y del chip sin vigente.
+    await open(desktop, 'e1dos', { programa: rowB.programa, jur: rowB.jur_codigo });
+    const d = await page.locator('#detail-table .mk[data-id=E1] summary').first().evaluate((s) => { const c = getComputedStyle(s); return { color: c.color, bg: c.backgroundColor, h: s.getBoundingClientRect().height, fits: s.scrollWidth <= s.clientWidth + 1 }; });
+    assert.ok(contrast(d.color, d.bg) >= 4.5 && d.h >= 36 && d.fits);
   });
 
   assert.deepEqual(report.redBloqueada, [], 'La página intentó acceder a red externa');

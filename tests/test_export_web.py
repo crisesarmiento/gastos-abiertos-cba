@@ -1,7 +1,7 @@
 import csv
 import json
 import os
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,7 +13,8 @@ from gastos_abiertos.export_web import codigo_y_nombre, export
 
 CLAVE_VIEJA = ("tipo", "ejercicio", "jur_codigo", "unidad", "programa", "partida_codigo")
 CLAVE_WEB = (*CLAVE_VIEJA, "finalidad_cod", "funcion_cod")
-DB_REAL = Path(__file__).resolve().parents[1] / os.getenv("GASTOS_DB", "data/processed/gastos.duckdb")
+RAIZ = Path(__file__).resolve().parents[1]
+VISTAS_DICIEMBRE = {("AC", "2024"), ("AC", "2025"), ("EMAEE", "2024"), ("EMAEE", "2025")}
 
 
 @pytest.mark.parametrize(("valor", "esperado"), [
@@ -42,6 +43,15 @@ def test_codigo_y_nombre_falla_con_valor_no_interpretable(valor, error):
     assert repr(valor) in str(exc.value)
 
 
+def crear_vista_y_dimensiones(con):
+    con.execute("""
+        CREATE VIEW v_agregado_ultimo_corte AS SELECT * FROM hecho_agregado
+        QUALIFY fecha_corte = MAX(fecha_corte) OVER (PARTITION BY tipo, ejercicio)
+    """)
+    con.execute("CREATE TABLE dim_jurisdiccion (ejercicio INTEGER, codigo TEXT, nombre TEXT, tipo TEXT)")
+    con.execute("CREATE TABLE dim_partida (ejercicio INTEGER, codigo TEXT, nombre TEXT)")
+
+
 def crear_base(db, *, invertida=False):
     direccion = "DESC" if invertida else "ASC"
     with duckdb.connect(str(db)) as con:
@@ -67,12 +77,7 @@ def crear_base(db, *, invertida=False):
             ) AS t(orden, tipo, ejercicio, fecha_corte, partida_principal, finalidad, funcion, devengado, pagado, corrida_id)
              ORDER BY orden {direccion}
         """)
-        con.execute("""
-            CREATE VIEW v_agregado_ultimo_corte AS SELECT * FROM hecho_agregado
-            QUALIFY fecha_corte = MAX(fecha_corte) OVER (PARTITION BY tipo, ejercicio)
-        """)
-        con.execute("CREATE TABLE dim_jurisdiccion (ejercicio INTEGER, codigo TEXT, nombre TEXT, tipo TEXT)")
-        con.execute("CREATE TABLE dim_partida (ejercicio INTEGER, codigo TEXT, nombre TEXT)")
+        crear_vista_y_dimensiones(con)
 
 
 @pytest.fixture
@@ -137,10 +142,18 @@ def test_export_estable_con_distinto_orden_de_insercion(datos_exportados, tmp_pa
             assert (out / archivo).read_bytes() == esperado
 
 
-def test_clave_web_unica_en_export_real(tmp_path):
-    if not DB_REAL.is_file():
-        pytest.skip("No está la base real de DuckDB (ruta por defecto o GASTOS_DB)")
-    cantidad = export(db=str(DB_REAL), out=tmp_path)
+@pytest.fixture
+def db_real():
+    ruta = os.getenv("GASTOS_DB")
+    if not ruta:
+        pytest.skip("GASTOS_DB no indica la ruta a la base real de DuckDB")
+    db = RAIZ / ruta
+    assert db.is_file(), f"No está la base real de DuckDB: {db}"
+    return db
+
+
+def test_clave_web_unica_en_export_real(db_real, tmp_path):
+    cantidad = export(db=str(db_real), out=tmp_path)
     filas = leer_filas(tmp_path)
     assert cantidad == len(filas) > 0
     assert len(claves(filas, CLAVE_WEB)) == len(filas)
@@ -169,17 +182,79 @@ def test_exporta_pd_estricto_en_centavos_y_en_orden_de_fila(datos_exportados):
         ("EMAEE|2025|101|01 - Unidad|1 - Programa|1|4|40300",
          "Pagado $ 12,51 − devengado $ 12,50 = $ 0,01 · corte 31/12/2025"),
     ]
-    assert marcas == {
+    assert marcas["version"] == 1
+    assert marcas["tipos_activos"] == ["PD", "E1"]
+    assert [m for m in marcas["marcas"] if m["id"] == "PD"] == [
+        {"id": "PD", "alcance": "fila", "clave": clave, "calculo": calculo}
+        for clave, calculo in esperadas
+    ]
+
+
+def test_e1_agrupa_programas_por_corte_y_exporta_calculos_exactos(tmp_path):
+    db = tmp_path / "e1.duckdb"
+    with duckdb.connect(str(db)) as con:
+        con.execute("""
+            CREATE TABLE hecho_agregado AS
+            SELECT *, 0.00 AS compromiso, devengado + pagado_extra AS pagado,
+                   '4 - Servicios económicos' AS finalidad, '40300 - Transporte' AS funcion,
+                   'fixture::Datos.xlsx' AS corrida_id
+            FROM (VALUES
+                ('AC',    2024, DATE '2024-03-31', '101', '01', '1 - Programa', '1',     0.00,   500.00, 0.00),
+                ('AC',    2024, DATE '2024-12-31', '101', '01', '1 - Programa', '1',    10.00,    20.00, 0.00),
+                ('AC',    2024, DATE '2024-12-31', '101', '01', '1 - Programa', '2',   990.00,   980.00, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '101', '02', '1 - Programa', '1',    80.00,   115.00, 0.01),
+                ('AC',    2025, DATE '2025-12-31', '101', '03', '1 - Programa', '2',    20.00,    34.96, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '101', '01', '2 - Programa', '1',
+                    90071992547409.92, 90071992547409.93, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '101', '02', '3 - Programa', '1',     0.00,     0.01, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '101', '02', '4 - Programa', '1',     0.00,     0.00, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '101', '02', '5 - Programa', '1',    -1.00,     0.00, 0.00),
+                ('AC',    2025, DATE '2025-12-31', '102', '02', '1 - Programa', '1',  1000.00,     0.00, 0.00),
+                ('AC',    2026, DATE '2026-06-30', '101', '01', '213',          '6',     1.00,     2.00, 0.00),
+                ('AC',    2027, DATE '2027-03-31', '101', '01', '708',          '6',     1.00,     2.00, 0.00),
+                ('AC',    2028, DATE '2028-09-30', '101', '01', '1 - Programa', '1',     1.00,     2.00, 0.00),
+                ('EMAEE', 2025, DATE '2025-12-30', '101', '02', '1 - Programa', '1',  1000.00,     0.00, 0.00),
+                ('EMAEE', 2025, DATE '2025-12-30', '101', '02', '2 - Programa', '1',    10.00,    10.01, 0.00)
+            ) AS t(tipo, ejercicio, fecha_corte, jurisdiccion_codigo, unidad, programa, partida_principal,
+                   presupuesto_vigente, devengado, pagado_extra)
+        """)
+        crear_vista_y_dimensiones(con)
+    out = tmp_path / "web"
+    assert export(db=str(db), out=out) == 14
+    assert json.loads((out / "marcas.json").read_text()) == {
         "version": 1,
-        "tipos_activos": ["PD"],
-        "marcas": [{"id": "PD", "alcance": "fila", "clave": clave, "calculo": calculo}
-                   for clave, calculo in esperadas],
+        "tipos_activos": ["PD", "E1"],
+        "marcas": [
+            {
+                "id": "PD", "alcance": "fila", "clave": "AC|2025|101|02|1 - Programa|1|4|40300",
+                "calculo": "Pagado $ 115,01 − devengado $ 115,00 = $ 0,01 · corte 31/12/2025",
+            },
+            {
+                "id": "E1", "alcance": "programa", "clave": "AC|2025|101|2 - Programa",
+                "calculo": "Al cierre de 2025, el devengado de este programa ($ 90.071.992.547.409,93) "
+                           "supera su presupuesto vigente ($ 90.071.992.547.409,92) en $ 0,01 (menos de 0,1 %).",
+            },
+            {
+                "id": "E1", "alcance": "programa", "clave": "AC|2025|101|1 - Programa",
+                "calculo": "Al cierre de 2025, el devengado de este programa ($ 149,96) "
+                           "supera su presupuesto vigente ($ 100,00) en $ 49,96 (49,9 %).",
+            },
+            {
+                "id": "E1", "alcance": "programa", "clave": "AC|2025|101|3 - Programa",
+                "calculo": "Al cierre de 2025, este programa devengó $ 0,01 con un presupuesto vigente de $ 0,00.",
+                "sin_vigente": True,
+            },
+            {
+                "id": "E1", "alcance": "programa", "clave": "EMAEE|2025|101|2 - Programa",
+                "calculo": "Al cierre de 2025, el devengado de este programa ($ 10,01) "
+                           "supera su presupuesto vigente ($ 10,00) en $ 0,01 (0,1 %).",
+            },
+        ],
     }
 
 
 def test_pd_publicado_coincide_con_el_ultimo_corte_del_csv():
-    raiz = Path(__file__).resolve().parents[1]
-    with (raiz / "data/processed/hecho_agregado.csv").open(encoding="utf-8-sig", newline="") as archivo:
+    with (RAIZ / "data/processed/hecho_agregado.csv").open(encoding="utf-8-sig", newline="") as archivo:
         filas = list(csv.DictReader(archivo))
     ultimos = {}
     for fila in filas:
@@ -207,12 +282,14 @@ def test_pd_publicado_coincide_con_el_ultimo_corte_del_csv():
             componentes += [codigo_csv(fila[campo]) for campo in ("finalidad", "funcion")]
             claves_csv["|".join(componentes)] += 1
 
-    publicado = raiz / "web/data"
+    publicado = RAIZ / "web/data"
     marcas = json.loads((publicado / "marcas.json").read_text(encoding="utf-8"))
     assert marcas["version"] == 1
-    assert marcas["tipos_activos"] == ["PD"]
-    assert all(m["id"] == "PD" and m["alcance"] == "fila" for m in marcas["marcas"])
-    claves_pd = [m["clave"] for m in marcas["marcas"]]
+    assert marcas["tipos_activos"] == ["PD", "E1"]
+    assert all(m["id"] in marcas["tipos_activos"] for m in marcas["marcas"])
+    marcas_pd = [m for m in marcas["marcas"] if m["id"] == "PD"]
+    assert all(m["alcance"] == "fila" for m in marcas_pd)
+    claves_pd = [m["clave"] for m in marcas_pd]
     assert Counter(tuple(clave.split("|", 2)[:2]) for clave in claves_pd) == conteos
     assert all(len(clave.split("|")) == 8 for clave in claves_pd)
     assert Counter(claves_pd) == claves_csv
@@ -223,3 +300,82 @@ def test_pd_publicado_coincide_con_el_ultimo_corte_del_csv():
         assert ocurrencias[clave] == 1, clave
     assert len(set(claves_pd)) == len(claves_pd)
     assert claves_pd == [clave for clave in claves_gastos if clave in claves_csv]
+
+
+@pytest.fixture
+def agregado_csv():
+    with (RAIZ / "data/processed/hecho_agregado.csv").open(encoding="utf-8-sig", newline="") as archivo:
+        return list(csv.DictReader(archivo))
+
+
+@pytest.fixture
+def diciembre_csv(agregado_csv):
+    ultimos = {}
+    for fila in agregado_csv:
+        vista = (fila["tipo"], fila["ejercicio"])
+        fecha = fila["fecha_corte"]
+        ultimos[vista] = max(ultimos.get(vista, fecha), fecha)
+
+    return [
+        (
+            f["tipo"], f["ejercicio"], f["fecha_corte"], f["jurisdiccion_codigo"],
+            f["unidad"], f["programa"], f["partida_principal"],
+            int(Decimal(f["presupuesto_vigente"]) * 100), int(Decimal(f["devengado"]) * 100),
+        )
+        for f in agregado_csv
+        if f["fecha_corte"] == ultimos[f["tipo"], f["ejercicio"]] and f["fecha_corte"][5:7] == "12"
+    ]
+
+
+def test_e1_publicado_coincide_con_el_recalculo_independiente_del_csv(agregado_csv, diciembre_csv):
+    assert {(tipo, ejercicio) for tipo, ejercicio, *_ in diciembre_csv} == VISTAS_DICIEMBRE
+    partidas = defaultdict(list)
+    for tipo, ejercicio, _, jur, _, programa, _, vigente, devengado in diciembre_csv:
+        partidas[tipo, ejercicio, jur, programa].append((vigente, devengado))
+
+    esperadas = Counter()
+    for clave, valores in partidas.items():
+        vigentes, devengados = zip(*valores)
+        if 0 <= sum(vigentes) < sum(devengados):
+            esperadas["|".join(clave)] += 1
+    assert not esperadas, f"E1 no esperado en los cierres de diciembre del CSV: {esperadas}"
+
+    marcas = json.loads((RAIZ / "web/data/marcas.json").read_text(encoding="utf-8"))
+    assert marcas["tipos_activos"] == ["PD", "E1"]
+    publicadas = Counter(m["clave"] for m in marcas["marcas"] if m["id"] == "E1")
+
+    for codigo, fecha in (("708", "2024-03-31"), ("213", "2024-06-30")):
+        partida, = (
+            f for f in agregado_csv
+            if (f["tipo"], f["ejercicio"], f["fecha_corte"], f["partida_principal"]) == ("AC", "2024", fecha, "06")
+            and f["programa"].partition(" - ")[0] == codigo
+        )
+        assert Decimal(partida["devengado"]) > Decimal(partida["presupuesto_vigente"])
+        assert partida["fecha_corte"][5:7] != "12"
+
+        campos = ("tipo", "ejercicio", "jurisdiccion_codigo", "programa")
+        clave = tuple(partida[campo] for campo in campos)
+        programa = [
+            f for f in agregado_csv
+            if f["fecha_corte"] == fecha and tuple(f[campo] for campo in campos) == clave
+        ]
+        assert sum(Decimal(f["devengado"]) for f in programa) <= sum(
+            Decimal(f["presupuesto_vigente"]) for f in programa
+        ), clave
+        assert "|".join(clave) not in publicadas
+
+    assert publicadas == esperadas
+
+
+def test_base_del_calculo_e1_en_export_real_coincide_con_diciembre_csv(db_real, diciembre_csv, tmp_path):
+    export(db=str(db_real), out=tmp_path)
+    filas_exportadas = Counter(
+        (f["tipo"], str(f["ejercicio"]), f["fecha_corte"], f["jur_codigo"], f["unidad"],
+         f["programa"], f["partida_codigo"], f["presupuesto_vigente"], f["devengado"])
+        for f in leer_filas(tmp_path)
+        if f["fecha_corte"][5:7] == "12"
+    )
+    assert filas_exportadas == Counter(diciembre_csv)
+    marcas = json.loads((tmp_path / "marcas.json").read_text(encoding="utf-8"))
+    assert marcas["tipos_activos"] == ["PD", "E1"]
+    assert not [m for m in marcas["marcas"] if m["id"] == "E1"]

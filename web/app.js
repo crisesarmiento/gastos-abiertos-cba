@@ -375,7 +375,7 @@
     PD: { alcance: 'Fila', prio: 0, label: 'Pagado mayor que devengado', filtro: 'Pagado mayor que devengado', url: CRIT + '#pagado-mayor-que-devengado',
       criterio: 'En una misma fila, el pagado es mayor que el devengado.',
       nota: 'En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.' },
-    E1: { alcance: 'Programa', prio: 1, label: 'Devengado mayor que el vigente', filtro: 'Devengado mayor que el vigente (E1)', url: CRIT + '#e1',
+    E1: { alcance: 'Programa', prio: 1, label: 'Devengado mayor que el vigente', filtro: 'Devengado mayor que el vigente', url: CRIT + '#e1',
       criterio: 'En el programa, la suma del devengado es mayor que la suma del presupuesto vigente (cortes de cierre).' },
     E2: { alcance: 'Programa', prio: 1, label: 'Devengó menos del 50 % del vigente', filtro: 'Devengó menos del 50 % del vigente (E2)', url: CRIT + '#e2',
       criterio: 'En el programa, la suma del devengado es menor que el 50 % de la suma del presupuesto vigente (cortes de cierre).' }
@@ -399,7 +399,7 @@
     });
     var prog = new Map();
     DATA.forEach(function (r) { var k = progKey(r); if (!prog.has(k)) prog.set(k, []); prog.get(k).push(r); });
-    MK.byRow = byRow; MK.byProg = byProg; MK.prog = prog; MK.activos = j.tipos_activos.slice(); MK.status = 'ok';
+    MK.byRow = byRow; MK.byProg = byProg; MK.prog = prog; MK.activos = j.tipos_activos.slice().sort(function (x, y) { return (MREG[x].prio - MREG[y].prio) || (x < y ? -1 : 1); }); MK.status = 'ok';
   }
   function mkFail(err) {
     MK.status = 'error';
@@ -429,7 +429,7 @@
       '<div class="det">' + alc +
       '<p><strong>Criterio:</strong> ' + esc(g.criterio) + ' <a href="' + g.url + '" target="_blank" rel="noopener noreferrer">Ver el criterio</a></p>' +
       '<p><strong>Cálculo:</strong> ' + esc(m.calculo) + '</p>' +
-      '<p>Fuente: ' + esc(fuente) + ' · <a href="' + esc(META.fuente) + '" target="_blank" rel="noopener noreferrer">Portal de Transparencia</a></p>' +
+      '<p>Fuente: ' + esc(fuente) + (m.id === 'E1' ? '. ' : ' · ') + '<a href="' + esc(META.fuente) + '" target="_blank" rel="noopener noreferrer">Portal de Transparencia</a></p>' +
       '<p class="nota">' + esc(g.nota || MK_NOTA) + '</p>' +
       '<p>¿Algo no coincide? <a href="' + ISSUES + '" target="_blank" rel="noopener noreferrer">Avisá en Issues</a></p></div></details>';
   }
@@ -470,13 +470,20 @@
 
   function plural(n, one, many) { return nf0.format(n) + ' ' + (n === 1 ? one : many); }
   function mkNonDecember(corte) { return !!corte && corte.slice(5, 7) !== '12'; }
-  function mkTieneE() { return MK.activos.indexOf('E1') >= 0 || MK.activos.indexOf('E2') >= 0; }
+  function mkHas(id) { return MK.activos.indexOf(id) >= 0; }
+  // Con E2 activo (todavía solo fixtures de #22) se conserva el texto de #22; con E1 y sin E2, el de Cabildo (#15).
+  function mkTieneE2() { return mkHas('E2'); }
+  function mkE1Solo() { return mkHas('E1') && !mkHas('E2'); }
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function mkMesCorte() { var c = META.cortes[state.tipo + '-' + state.ejercicio]; return c ? MESES[Number(c.slice(5, 7)) - 1] : ''; }
+  var MK_E2_PENDIENTE = 'La observación de programas que devengaron menos del 50 % del vigente todavía no se calcula.';
   function mkLegendCutsHtml() {
     // Se muestran todos los cortes fuera de diciembre, independientemente de los filtros.
     return Object.keys(META.cortes).filter(function (k) { return mkNonDecember(META.cortes[k]); }).map(function (k) {
       var p = k.split('-');
       return '<p>' + esc(p[0] + ' · ' + p[1] + ': el corte del ' + fechaCorta(META.cortes[k])) +
-        (mkTieneE() ? ' no es de cierre. En ese corte no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer.</p>'
+        (mkTieneE2() ? ' no es de cierre. En ese corte no hay E1 ni E2, pero «Pagado mayor que devengado» sí puede aparecer.</p>'
+          : mkE1Solo() ? ' no es de cierre. En ese corte no se evalúa la observación de programas con devengado mayor que el vigente, pero «Pagado mayor que devengado» sí puede aparecer.</p>'
           : ' no es de cierre. «Pagado mayor que devengado» sí puede aparecer.</p>');
     }).join('');
   }
@@ -494,8 +501,9 @@
       }).join('');
       $('mk-legend-body').innerHTML = '<p>Una marca señala un hecho de los archivos de la fuente. No es una conclusión ni una acusación, y no cambia las filas, los montos, el orden ni la paginación.</p><ul>' +
         MK.activos.map(function (id) { return '<li><strong>' + MREG[id].alcance + ' · ' + esc(MREG[id].label) + ':</strong> ' + esc(MREG[id].criterio) + '</li>'; }).join('') + '</ul>' +
-        (mkTieneE() ? '<p>Las observaciones de programa (E1 y E2) se calculan solo en cierres de diciembre.</p>' : '') + mkLegendCutsHtml() +
-        '<p>El filtro «Con marcas» cuenta filas, no programas.</p>' + (MK.activos.indexOf('PD') >= 0 ? '<p id="mk-legend-pd"></p>' : '') + (mkTieneE() ? '<p id="mk-legend-count"></p>' : '');
+        (mkTieneE2() ? '<p>Las observaciones de programa (E1 y E2) se calculan solo en cierres de diciembre.</p>'
+          : mkE1Solo() ? '<p>La observación de programas con devengado mayor que el vigente se evalúa solo en cierres de diciembre.</p>' : '') + mkLegendCutsHtml() +
+        '<p>El filtro «Con marcas» cuenta filas, no programas.</p>' + (mkHas('PD') && !mkE1Solo() ? '<p id="mk-legend-pd"></p>' : '') + (mkTieneE2() || mkE1Solo() ? '<p id="mk-legend-count"></p>' : '');
       MK.uiBuilt = true;
     }
     $('mk-legend-sum').textContent = '¿Qué significan las marcas?';
@@ -504,34 +512,58 @@
     Array.prototype.forEach.call($('mk-tipos').querySelectorAll('input'), function (i) {
       i.checked = !state.mkTipos || state.mkTipos.indexOf(i.getAttribute('data-mk-tipo')) >= 0;
     });
-    ct.textContent = mkTieneE()
+    ct.textContent = mkTieneE2()
       ? plural(plan.nF, 'fila con observaciones', 'filas con observaciones') + ' (' + plural(plan.nP, 'programa', 'programas') + ') en este recorte. El filtro cuenta filas.'
       : plural(plan.nF, 'fila con marcas', 'filas con marcas') + ' en este recorte. El filtro cuenta filas.';
+    var e1 = mkE1Solo(), noCierre = mkNonDecember(META.cortes[state.tipo + '-' + state.ejercicio]);
     MK.activos.forEach(function (id) {
       var n = MREG[id].alcance === 'Fila' ? (plan.cntRows[id] || 0) : (plan.cntProgs[id] ? plan.cntProgs[id].size : 0);
+      var sinCorte = e1 && id === 'E1' && noCierre;
       $('mk-tipos').querySelector('[data-mk-lbl="' + id + '"]').textContent = MREG[id].filtro + ' (' +
-        (MREG[id].alcance === 'Fila' ? plural(n, 'fila', 'filas') : plural(n, 'programa', 'programas')) + ')';
+        (sinCorte ? 'no se evalúa en este corte' : MREG[id].alcance === 'Fila' ? plural(n, 'fila', 'filas') : plural(n, 'programa', 'programas')) + ')';
+      // Sin E2 (Cabildo, #15): E1 se ve pero deshabilitada si no hay programas o el corte no es de cierre.
+      var inp = $('mk-tipos').querySelector('input[data-mk-tipo="' + id + '"]');
+      inp.disabled = e1 && id === 'E1' && (noCierre || n === 0);
+      if (inp.disabled) inp.checked = false;
     });
-    if (MK.activos.indexOf('PD') >= 0) $('mk-legend-pd').textContent = 'Observaciones en este recorte: ' + plural(plan.pdF, 'fila', 'filas') + ' con pagado mayor que devengado.' +
-      (plan.pdF > 0 && !mkTieneE() ? ' Las observaciones por programa (devengado frente al vigente) todavía no se calculan.' : '');
-    if (mkTieneE()) $('mk-legend-count').textContent = 'Observaciones de ejecución en este recorte: ' +
+    if (mkHas('PD') && !e1) $('mk-legend-pd').textContent = 'Observaciones en este recorte: ' + plural(plan.pdF, 'fila', 'filas') + ' con pagado mayor que devengado.' +
+      (plan.pdF > 0 && !mkHas('E1') && !mkTieneE2() ? ' Las observaciones por programa (devengado frente al vigente) todavía no se calculan.' : '');
+    if (mkTieneE2()) $('mk-legend-count').textContent = 'Observaciones de ejecución en este recorte: ' +
       (plan.eF ? plural(plan.eF, 'fila', 'filas') + ' (' + plural(plan.eP, 'programa', 'programas') + ')' : '0');
+    if (e1) {
+      var m = plan.cntProgs.E1 ? plan.cntProgs.E1.size : 0;
+      var pd = mkHas('PD') ? plural(plan.cntRows.PD || 0, 'fila', 'filas') + ' con pagado mayor que devengado' : '';
+      $('mk-legend-count').textContent = noCierre
+        ? (pd ? 'Observaciones en este recorte: ' + pd + '. ' : '') + 'Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de ' + mkMesCorte() + '.'
+        : 'Observaciones en este recorte: ' + [pd, plural(m, 'programa', 'programas') + ' con devengado mayor que el vigente'].filter(Boolean).join(' y ') + '. ' + MK_E2_PENDIENTE;
+    }
   }
   function mkEmptyHtml() {
-    var e = mkTieneE();
+    var btn = '<br><button type="button" class="mk-clear">Quitar el filtro</button>';
+    if (mkE1Solo()) {
+      var sel = MK.activos.filter(function (id) { return !state.mkTipos || state.mkTipos.indexOf(id) >= 0; });
+      var pd = sel.indexOf('PD') >= 0, e1 = sel.indexOf('E1') >= 0, noCierre = mkNonDecember(META.cortes[state.tipo + '-' + state.ejercicio]);
+      if (pd || e1) {
+        return (noCierre ? (pd ? 'En este recorte no hay filas con pagado mayor que devengado. ' : '') + 'Las observaciones por programa se evalúan solo al cierre de diciembre; este corte es de ' + mkMesCorte() + '.'
+          : pd && e1 ? 'En este recorte no hay filas con pagado mayor que devengado ni programas con devengado mayor que el vigente. ' + MK_E2_PENDIENTE
+          : e1 ? 'No hay programas con devengado mayor que el vigente en este recorte.'
+          : 'No hay filas con pagado mayor que devengado en este recorte.') + btn;
+      }
+    }
+    var e = mkTieneE2();
     var more = e && mkNonDecember(META.cortes[state.tipo + '-' + state.ejercicio])
-      ? ' Las observaciones de ejecución se calculan solo en cierres de diciembre; «Pagado mayor que devengado» sí puede aparecer.' : '';
-    return 'No hay filas con ' + (e ? 'observaciones de ejecución' : 'marcas') + ' en este recorte (' + esc(state.tipo) + ' · ' + state.ejercicio + '). Es un resultado sobre estos archivos, no una conclusión.' + more +
-      '<br><button type="button" class="mk-clear">Quitar el filtro</button>';
+      ? ' Las observaciones por programa se calculan solo en cierres de diciembre; «Pagado mayor que devengado» sí puede aparecer.' : '';
+    return 'No hay filas con marcas en este recorte (' + esc(state.tipo) + ' · ' + state.ejercicio + '). Es un resultado sobre estos archivos, no una conclusión.' + more +
+      btn;
   }
   function mkBind() {
     $('mk-on').addEventListener('change', function (e) {
       state.mkOn = e.target.checked; state.mkTipos = null; state.page = 0; renderDetail(currentRows()); writeHash();
     });
     $('mk-tipos').addEventListener('change', function () {
-      var sel = Array.prototype.filter.call($('mk-tipos').querySelectorAll('input'), function (i) { return i.checked; })
-        .map(function (i) { return i.getAttribute('data-mk-tipo'); });
-      state.mkTipos = sel.length === MK.activos.length ? null : sel;
+      var habil = Array.prototype.filter.call($('mk-tipos').querySelectorAll('input'), function (i) { return !i.disabled; });
+      var sel = habil.filter(function (i) { return i.checked; }).map(function (i) { return i.getAttribute('data-mk-tipo'); });
+      state.mkTipos = sel.length === habil.length ? null : sel;
       state.page = 0; renderDetail(currentRows()); writeHash();
     });
     $('panel-detalle').addEventListener('click', function (e) {

@@ -37,10 +37,10 @@ Para actualizar los datos: `ingest-official` → `export_web` → commit de `web
 2. Poner los ZIP oficiales en `data/raw/zips/` (el sitio dio 403 a requests automáticos; `download-official` existe pero solo se probó con mocks).
 3. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.cli ingest-official` → `data/processed/` (DuckDB, Parquet, CSV, `validacion.json`).
 4. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.export_web` y `python3 -m http.server -d web 8000`.
-5. Tests: `.venv/bin/python -m pytest -q` (44, sin red; incluye `PD` en centavos y contraste independiente con el CSV procesado).
+5. Tests: `.venv/bin/python -m pytest -q` (47 tests, sin red; incluye `PD` y E1 en centavos y contraste independiente con el CSV procesado). E1 cubre cierres de diciembre al grano de programa, separación por tipo/ejercicio/jurisdicción, casos borde y porcentaje truncado. Para incluir los tests de la base real, usá `GASTOS_DB=/ruta/a/gastos.duckdb .venv/bin/python -m pytest -q` (47 passed); sin `GASTOS_DB`, los tests de la base real se saltean (45 passed, 2 skipped).
 
 Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
-Chequeo de marcas con `PD` publicado y fixtures E1/E2: `npm ci --prefix tests/web && node tests/web/marcas.check.mjs` (conteos, cálculo y nota literal, teclado y mobile; mismo Chromium; reporte configurable con `MARCAS_REPORT`).
+Chequeo de marcas con `PD` y E1 publicados y fixtures E1/E2: `npm ci --prefix tests/web && node tests/web/marcas.check.mjs` (conteos, cálculo y nota literal, teclado y mobile; mismo Chromium; reporte configurable con `MARCAS_REPORT`).
 El chequeo sirve `web/` solo en local y deja el reporte en `gastos-abiertos-cba/detalle-report.json` dentro del directorio temporal del sistema (`os.tmpdir()`, configurable con `DETALLE_REPORT`).
 
 En Detalle, «Ver todas las columnas» se conserva en el enlace con `todas=1` (se omite al apagarlo). Las dimensiones y los montos de la tabla son ordenables; «% del vigente» es informativo y no ordenable a propósito, sin botón ni flecha de orden.
