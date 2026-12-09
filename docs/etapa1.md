@@ -5,6 +5,7 @@
 - `/ejecuciones-presupuestarias/` → **403 CloudFront** con el User-Agent `gastos-abiertos-cba` (nombre anterior del repo; hoy el User-Agent es `mirador-civico-cba`). Se paró (ver `logs/etapa1-sonda.log`).
 - Los ZIP los bajó el usuario a mano a `data/raw/zips/`. **Sonda a la API: NO realizada** (Disallow + 403 en el sitio). Reintento único del catálogo (2026-11-16 16:59, mismo UA, sin mail; el script programado de las 16:30 no llegó a correr y se hizo a mano): **403 de nuevo**. Fin: v1 solo con ZIPs descargados a mano.
 - Un reintento ≠ evasión: no se cambia el UA.
+- 09/12/2026: el UA pasó de `gastos-abiertos-cba` a `mirador-civico-cba` solo por el renombre del repo (D-004). No es un reintento ni un intento de evitar el bloqueo: ante un 403 se sigue parando, y no se hace ningún pedido nuevo al portal, con ningún UA, sin un OK explícito.
 
 ## ZIPs ingeridos (11 archivos; 10 con XLSX)
 Cortes trimestrales Mar/Jun/Sep/Dic 2024, Mar/Jun/Sep 2025, Dic 2025 (Cuenta de Inversión), Mar/Jun 2026. El ZIP "Cuenta-de-Inversion-2025-comprimido" trae solo un PDF (no se ingiere). Cada ZIP: Gastos AC, Gastos EMAEE, Recursos AC, Recursos EMAEE.

@@ -78,10 +78,10 @@ Cada fila es **un issue y una PR**. Se hacen en orden; ningún paso deja el siti
 | 5c | Gastos: CSV por tabla y enlace permanente por caso e indicador. | Los CSV no cuentan en el tope de peso; los enlaces devuelven 200. |
 | 6 | Presupuesto de peso y chequeos en CI: HTML+CSS ≤ 100 KB y JS ≤ 30 KB por página; página legible con JS apagado; WCAG 2.1 AA con axe; ancho de 360 px. | Ver §9. |
 | 7 | Chequeo «doc = código» en CI. | Ver §11. |
-| 8 | Páginas fijas: metodología, límites del dato de cada módulo, glosario único, cómo reportar errores y changelog público de correcciones. | Cada cifra del sitio enlaza a su indicador del glosario. |
+| 8 | Páginas fijas: metodología, límites del dato de cada módulo (Gastos conserva los límites de §4: acumulados que no se suman entre cortes, valores nominales y 96 de 16 202 pares), glosario único, cómo reportar errores y changelog público de correcciones. | Cada cifra del sitio enlaza a su indicador del glosario. |
 | 9 | Cambio de publicación: Pages despliega `site/dist` en lugar de `web/`, y se retira `web/` junto con `export_web`. | La URL de Pages responde; los enlaces de las marcas devuelven 200. |
 | 10 | Decap CMS: `/admin`, configuración, Worker de OAuth, chequeo de ramas `cms/*`, CODEOWNERS. Requiere cambios de configuración de GitHub que Cristian aprueba antes. | Ver §7. |
-| 11 | Blog «Análisis» como colección editorial separada. | Cada cifra del blog enlaza a su indicador. |
+| 11 | Blog «Análisis» como colección editorial separada. El texto sigue las mismas reglas del sitio: neutral, sin marcas de partido, sin datos personales, y con «Esto es una anomalía en los datos, no una acusación.» cuando habla de anomalías. | Cada cifra del blog enlaza a su indicador. |
 | 12 | Módulo de contrataciones municipales. Tiene su propio plan y sus propios issues. | Fuera del alcance de esta guía. |
 | 13 | Prueba de portabilidad: build en una vista previa de Vercel con `base` en `/`. | Ver §10. |
 
@@ -92,7 +92,8 @@ La analítica no está en el plan. Si alguna vez se decide, tiene que ser sin co
 1. **Entrada.** Los ZIP oficiales se bajan a mano a `data/raw/zips/`. No se versionan.
 2. **Pipeline.** `ingest-official` arma `data/processed/` (DuckDB, Parquet y CSV). Es el comando que ya existe.
 3. **Export.** Un comando nuevo escribe `site/src/data/*.json` desde DuckDB. Reglas:
-   - Montos en centavos enteros; el formato `$ 1.234.567,89` se aplica solo al mostrar.
+   - **Centavos en el export.** Los archivos que lee Astro llevan los montos en centavos enteros, como hace hoy `export_web` (`unidad_monto: "centavos"`); el formato `$ 1.234.567,89` se aplica solo al mostrar.
+   - **La base sigue en `DECIMAL(18,2)`.** El esquema actual de DuckDB, en `docs/schema.sql` y en `src/gastos_abiertos/ingest.py`, guarda los montos como `DECIMAL(18,2)`, y el código lee y suma con `Decimal`. No se cambia. Pasar la base a centavos enteros, si alguna vez conviene, es un paso y un issue propios, con su propia decisión.
    - Fechas ISO como texto (`2026-12-09`), nunca como `Date`: un `new Date('2026-01-01')` se interpreta en UTC y en Córdoba (UTC-3) se ve el día anterior.
    - Cada valor lleva su fuente: archivo, fila y página oficial, más la fecha de verificación. Si es un cálculo, lleva la fórmula.
    - No se escribe ningún campo de persona ni CUIT de persona física.
@@ -100,6 +101,13 @@ La analítica no está en el plan. Si alguna vez se decide, tiene que ser sin co
 5. **Build.** Astro genera una página por vista, por ejercicio y por caso. No se hacen cálculos en el build.
 6. **Actualizar datos.** Se corre el pipeline y el cambio llega como PR, con el diff de filas y de totales por año y los casos que entran y salen. Lo revisa el dueño de producto y lo aprueba Cristian.
 7. **Correcciones.** Si un número está mal, se corrige el pipeline o la fuente, nunca el número. Cada corrección queda en un changelog público con la fecha.
+
+**Límites del dato de Gastos que la migración tiene que conservar.** Son los que hoy están en [`desvios.md`](desvios.md), en [`criterios-observaciones.md`](criterios-observaciones.md) y en el README, y pasan a la página de límites del módulo (paso 8):
+
+- **Los acumulados no se suman entre cortes.** Se usa el último corte por tipo y ejercicio (vista `v_agregado_ultimo_corte`).
+- **Los valores son nominales**, en pesos corrientes, sin ajuste por inflación.
+- **Acumulados que bajan entre cortes:** en **96 de 16 202 pares** el valor baja. Se reporta, no se corrige ni se oculta.
+- **No se comparan años** entre sí sin aviso.
 
 El pipeline y `site/src/data/` son lo único que puede escribir datos. `site/src/data/` nunca se edita a mano ni con el CMS.
 
@@ -117,6 +125,13 @@ Los datos de prueba viven solo en `tests/` y en fixtures marcados. Ningún archi
 | Preguntas frecuentes | La nota de anomalía y el filtro de privacidad |
 
 Los umbrales y los números que aparecen dentro de un texto editorial (por ejemplo en una página de límites) se inyectan desde los archivos generados, no se escriben a mano. Así el texto no puede desviarse del código.
+
+**Aviso de personas humanas (requisito).** Hoy `web/app.js` y `web/index.html` no lo tienen. Al migrar a Astro tiene que aparecer; es propio del módulo de Contrataciones, que hoy no existe. Texto de Cabildo:
+
+- **Al final del explorador**, para el año elegido: «Se excluyen <n> filas de personas humanas o sin clasificar, por $ <monto>. No se muestran nombres.»
+- **En «Datos y límites»**, una tabla por año con lo excluido.
+- **No aparece en las fichas.**
+- Los números `<n>` y `$ <monto>` salen del pipeline; nunca se escriben a mano.
 
 ## 7. Decap CMS (D-003)
 
@@ -167,11 +182,13 @@ Decap con GitHub necesita que el editor tenga permiso de escritura sobre el repo
 
    El usuario del revisor se completa cuando exista.
 2. **Revisión obligatoria de dueños de código** en el ruleset de GitHub. Es un cambio de configuración de GitHub: se propone aparte, con diff y rollback, y no se aplica sin el OK de Cristian.
+
+**El CMS no se enciende hasta que el ruleset exija revisión de dueños de código.** Hoy nada obliga a que solo Cristian apruebe la publicación: cualquiera con permiso de escritura puede mergear, Pages publica en cada push a `main` y no hay CODEOWNERS. Los controles de arriba se hacen en el paso 10, con el OK de Cristian, y mientras no estén, `/admin` no se publica.
 3. **Chequeo de ramas `cms/*`** en CI: si una PR de una rama `cms/*` toca algo fuera de `site/src/content/` y `site/public/uploads/`, falla.
 4. **Aviso a los editores:** los borradores son públicos hasta que se mergean. No se escribe nada que no deba verse.
 5. **Worker.** Solo acepta el origen del sitio y solo pide el permiso mínimo de GitHub que el CMS necesite.
 
-## 8. Cómo se cubren los hallazgos 1 a 4 de la revisión de `research-lab` #44
+## 8. Cómo se cubren los hallazgos 1 a 4 de la revisión de `crisesarmiento/research-lab` #44 (repo privado)
 
 | Hallazgo | Qué decía | Cómo lo cubre esta guía |
 |---|---|---|
@@ -202,7 +219,7 @@ Las 8 reglas del hallazgo 1:
 - No cuentan las descargas CSV. Las tablas largas se paginan.
 - Sin fuentes descargadas (se usan las del sistema), sin librerías de gráficos en la primera pantalla.
 
-**Cómo se mide** (criterio propuesto en esta guía, para ajustar en el paso 6): tamaño transferido, comprimido con gzip, que es lo que sirve Pages. Se suma todo el JS que carga cada página del build (`site/dist`), no cada archivo por separado. El HTML y el CSS se miden igual. Hoy `web/app.js` pesa 55 317 B sin comprimir y 16 388 B con gzip.
+**Cómo se mide** (criterio propuesto en esta guía, para ajustar en el paso 6): tamaño transferido, comprimido con gzip, que es lo que sirve Pages. Se suma todo el JS que carga cada página del build (`site/dist`), no cada archivo por separado. El HTML y el CSS se miden igual. Hoy `web/app.js` pesa 55 317 B sin comprimir. Con `gzip -6 -c web/app.js | wc -c` (GNU gzip 1.13) da **16 388 B**; con `gzip -9 -c web/app.js | wc -c` da 16 344 B. Otra revisión midió 16 390 B con `gzip -6`; no pude reproducirlo en esta caja, así que el método del chequeo tiene que quedar fijado en el paso 6, con su comando exacto.
 
 **Sin JS se lee todo.** Un chequeo en CI abre cada tipo de página con JS apagado y comprueba que las tablas y las cifras centrales estén.
 
@@ -227,14 +244,14 @@ Las 8 reglas del hallazgo 1:
 - **Sin funciones propias de un proveedor.** No se usan funciones, edge, KV ni redirecciones que existan solo en un proveedor. Las redirecciones son páginas de Astro con `meta refresh`.
 - **Modo servidor solo si hace falta.** Si algún día se necesita, el adaptador de referencia es `@astrojs/node`, que corre en cualquier lado. No se usa un adaptador de un proveedor.
 - **Cabeceras.** Pages no permite configurar cabeceras (CSP, caché). Lo que haga falta de seguridad va en la página (`<meta>`); las cabeceras de Vercel son un extra opcional, nunca un requisito.
-- **Dirección vieja.** La dirección anterior de Pages (`.../gastos-abiertos-cba/`) no redirige a la nueva y da 404.
+- **Dirección vieja.** La dirección anterior de Pages, `https://crisesarmiento.github.io/gastos-abiertos-cba/`, **da 404** (verificado el 09/12/2026). No redirige a `https://crisesarmiento.github.io/mirador-civico-cba/`, así que los enlaces ya compartidos con la dirección vieja están rotos. Hay que actualizarlos a la dirección nueva; una página mínima en la ruta vieja solo sería posible si algún día GitHub la permite.
 - **Prueba.** El paso 13 compila en una vista previa de Vercel con `base` en `/` y compara las páginas.
 
 ## 11. «Doc = código» en CI
 
 Un chequeo en CI compara lo que dicen los docs y el README con el código:
 
-1. Los nombres y las URLs del repo y de Pages (`mirador-civico-cba`, `https://github.com/crisesarmiento/mirador-civico-cba`, `https://crisesarmiento.github.io/mirador-civico-cba/`) son los mismos en `README.md`, `docs/`, `pyproject.toml`, `src/` y `web/`/`site/`. Se permiten solo las menciones históricas del nombre anterior (`DECISIONS.md`, `README.md`, `docs/etapa1.md`).
+1. Los nombres y las URLs del repo y de Pages (`mirador-civico-cba`, `https://github.com/crisesarmiento/mirador-civico-cba`, `https://crisesarmiento.github.io/mirador-civico-cba/`) son los mismos en `README.md`, `docs/`, `pyproject.toml`, `src/` y `web/`/`site/`. Se permiten solo las menciones históricas del nombre anterior (`DECISIONS.md`, `README.md`, `docs/etapa1.md`, `docs/plan-recoleccion.md` y `docs/guia-astro.md`, que tiene dos: la tabla del paso 0 y §10).
 2. Los conteos del README (por ejemplo, la cantidad de tests) coinciden con lo que da `pytest`.
 3. Los textos y umbrales de las marcas coinciden con los de `docs/criterios-observaciones.md`.
 4. Los textos fijos («Sitio no oficial. Datos de fuentes públicas oficiales.», el kicker) son los mismos en todas las páginas.
@@ -252,7 +269,7 @@ Cada requisito, con el paso del plan y la sección que lo cubre.
 | P1 | «Sitio no oficial. Datos de fuentes públicas oficiales.» en todas las páginas | Paso 2, §11 |
 | P2 | Cada cifra con fuente (archivo, fila, página oficial), fecha de verificación y fórmula si es un cálculo | §4, paso 3 |
 | P3 | Cada anomalía con su cálculo, su fuente y la nota en su propia línea | Paso 5b |
-| P4 | Una página de límites del dato por módulo | Paso 8, §6 |
+| P4 | Una página de límites del dato por módulo. Gastos conserva sus límites actuales (acumulados que no se suman entre cortes, valores nominales, 96 de 16 202 pares) | Paso 8, §4, §6 |
 | P5 | Formato es-AR, cálculos en centavos, fechas dd/mm/aaaa y sin sumar años sin aviso | §4, §9 |
 | P6 | CSV por tabla y enlace permanente por caso e indicador | Paso 5c |
 | P7 | Tablas y cifras centrales sin JavaScript | §2, §9 |
@@ -268,9 +285,10 @@ Cada requisito, con el paso del plan y la sección que lo cubre.
 | P17 | Los datos se actualizan por PR con el diff de filas y totales por año | §4 |
 | P18 | Correcciones: se corrige el pipeline o la fuente, con changelog público con fecha | §4, paso 8 |
 | P19 | El panel nunca publica solo | §7 |
-| P20 | Blog separado, con la etiqueta «Análisis», y cada cifra enlaza a su indicador | Paso 11 |
+| P20 | Blog separado, con la etiqueta «Análisis», y cada cifra enlaza a su indicador. El texto es neutral, sin marcas de partido ni datos personales, y usa «Esto es una anomalía en los datos, no una acusación.» cuando habla de anomalías | Paso 11 |
 | P21 | Privacidad: sin datos de personas físicas; CI que bloquea CUIT 20/23/24/27 | §4, paso 3 |
 | P22 | Indicadores con definición neutra, fórmula y fuente; sin adjetivos valorativos | §6, §9, paso 8 |
+| P23 | Aviso de personas humanas al final del explorador (para el año elegido) y en «Datos y límites», nunca en las fichas; hoy el sitio no lo tiene | §6, paso 12 |
 
 **UI**
 
@@ -289,7 +307,7 @@ Cada requisito, con el paso del plan y la sección que lo cubre.
 | U11 | Kicker del portal y de cada módulo, y nota de anomalía en la home y en cada caso marcado | Paso 2, paso 5b |
 | U12 | Tarjetas en el celular en vez de tablas anchas; estado en la URL | Paso 5a |
 
-**Hallazgos de la revisión de `research-lab` #44**
+**Hallazgos de la revisión de `crisesarmiento/research-lab` #44 (repo privado)**
 
 | # | Dónde |
 |---|---|
