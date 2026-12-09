@@ -8,7 +8,7 @@ Scraper respetuoso y visualización estática de los gastos públicos de la Prov
 ## Fuentes
 - A) ZIPs oficiales de ejecución presupuestaria: https://transparencia.cba.gov.ar/ejecuciones-presupuestarias/ (Administración Central y EMAEE; acumulados, sin objeto 3090000, CUIT, comprobante ni proveedor).
 - B) API JSON `jurisdiccionesApi.php` (microdato/comprobantes). robots.txt: Crawl-delay 10 y Disallow `/wp-content/themes/`, y el sitio dio 403. **No se usa desde el 2026-11-16**: la v1 trabaja solo con los ZIP oficiales.
-- Relevo verificado el 2026-11-16; endpoints a reconfirmar con sonda corta. Si algo no coincide, se prioriza lo verificado y se anota acá.
+- Relevo verificado el 2026-11-16. Si algo no coincide, se prioriza lo verificado y se anota acá.
 
 ## Límites
 La v1 no tiene CUIT, proveedor, razón social ni comprobantes: los ZIP oficiales no los traen, y no se adivinan ni se usan padrones externos. Los ZIP son acumulados: no se suman cortes. Excluyen partidas 20 (y 21 en AC). Fuera de v1: transferencias a municipios y ejecución por ubicación geográfica. Opcional luego: filtro 3090000 y ajuste por inflación.

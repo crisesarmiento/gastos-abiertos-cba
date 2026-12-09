@@ -182,11 +182,11 @@ Decap con GitHub necesita que el editor tenga permiso de escritura sobre el repo
 
    El usuario del revisor se completa cuando exista.
 2. **Revisión obligatoria de dueños de código** en el ruleset de GitHub. Es un cambio de configuración de GitHub: se propone aparte, con diff y rollback, y no se aplica sin el OK de Cristian.
-
-**El CMS no se enciende hasta que el ruleset exija revisión de dueños de código.** Hoy nada obliga a que solo Cristian apruebe la publicación: cualquiera con permiso de escritura puede mergear, Pages publica en cada push a `main` y no hay CODEOWNERS. Los controles de arriba se hacen en el paso 10, con el OK de Cristian, y mientras no estén, `/admin` no se publica.
 3. **Chequeo de ramas `cms/*`** en CI: si una PR de una rama `cms/*` toca algo fuera de `site/src/content/` y `site/public/uploads/`, falla.
 4. **Aviso a los editores:** los borradores son públicos hasta que se mergean. No se escribe nada que no deba verse.
 5. **Worker.** Solo acepta el origen del sitio y solo pide el permiso mínimo de GitHub que el CMS necesite.
+
+**El CMS no se enciende hasta que el ruleset exija revisión de dueños de código.** Hoy nada obliga a que solo Cristian apruebe la publicación: cualquiera con permiso de escritura puede mergear, Pages publica en cada push a `main` y no hay CODEOWNERS. Los controles de esta lista se hacen en el paso 10, con el OK de Cristian, y mientras no estén, `/admin` no se publica.
 
 ## 8. Cómo se cubren los hallazgos 1 a 4 de la revisión de `crisesarmiento/research-lab` #44 (repo privado)
 
@@ -219,7 +219,7 @@ Las 8 reglas del hallazgo 1:
 - No cuentan las descargas CSV. Las tablas largas se paginan.
 - Sin fuentes descargadas (se usan las del sistema), sin librerías de gráficos en la primera pantalla.
 
-**Cómo se mide** (criterio propuesto en esta guía, para ajustar en el paso 6): tamaño transferido, comprimido con gzip, que es lo que sirve Pages. Se suma todo el JS que carga cada página del build (`site/dist`), no cada archivo por separado. El HTML y el CSS se miden igual. Hoy `web/app.js` pesa 55 317 B sin comprimir. Con `gzip -6 -c web/app.js | wc -c` (GNU gzip 1.13) da **16 388 B**; con `gzip -9 -c web/app.js | wc -c` da 16 344 B. Otra revisión midió 16 390 B con `gzip -6`; no pude reproducirlo en esta caja, así que el método del chequeo tiene que quedar fijado en el paso 6, con su comando exacto.
+**Cómo se mide** (criterio propuesto en esta guía, para ajustar en el paso 6): tamaño transferido, comprimido con gzip, que es lo que sirve Pages. Se suma todo el JS que carga cada página del build (`site/dist`), no cada archivo por separado. El HTML y el CSS se miden igual. Hoy `web/app.js` pesa 55 317 B sin comprimir. Con `gzip -6 -c web/app.js | wc -c` (GNU gzip 1.13) da **16 388 B**; con `gzip -9 -c web/app.js | wc -c` da 16 344 B.
 
 **Sin JS se lee todo.** Un chequeo en CI abre cada tipo de página con JS apagado y comprueba que las tablas y las cifras centrales estén.
 
