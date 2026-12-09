@@ -43,19 +43,30 @@ def _marcas_pd(filas):
         })
     return marcas
 
-def _marcas_e1(filas):
+def _totales_programas_de_cierre(filas):
     # El export ya trae solo el último corte por tipo y ejercicio, en centavos.
     programas = {}
     for tipo, ejercicio, fecha, jur, _, _, programa, _, _, vigente, _, devengado, *_ in filas:
         if fecha[5:7] != "12":
             continue
-        totales = programas.setdefault((tipo, ejercicio, jur, programa), [0, 0])
-        totales[0] += vigente or 0
-        totales[1] += devengado or 0
+        clave = (tipo, ejercicio, jur, programa)
+        if vigente is None or devengado is None:
+            programas[clave] = None  # Una sola partida sin dato invalida el programa.
+            continue
+        totales = programas.setdefault(clave, [0, 0])
+        if totales is not None:
+            totales[0] += vigente
+            totales[1] += devengado
+    return programas
 
+
+def _marcas_e1(filas):
     marcas = []
     # El orden de inserción conserva la primera aparición del programa en el export.
-    for programa, (vigente, devengado) in programas.items():
+    for programa, totales in _totales_programas_de_cierre(filas).items():
+        if totales is None:
+            continue
+        vigente, devengado = totales
         if vigente < 0 or devengado <= vigente:
             continue
         ejercicio = programa[1]
@@ -79,22 +90,8 @@ def _marcas_e1(filas):
     return marcas
 
 def _marcas_e2(filas):
-    # El export ya trae solo el último corte por tipo y ejercicio, en centavos.
-    programas = {}
-    for tipo, ejercicio, fecha, jur, _, _, programa, _, _, vigente, _, devengado, *_ in filas:
-        if fecha[5:7] != "12":
-            continue
-        clave = (tipo, ejercicio, jur, programa)
-        if vigente is None or devengado is None:
-            programas[clave] = None  # Una sola partida sin dato invalida el programa.
-            continue
-        totales = programas.setdefault(clave, [0, 0])
-        if totales is not None:
-            totales[0] += vigente
-            totales[1] += devengado
-
     marcas = []
-    for clave, totales in programas.items():
+    for clave, totales in _totales_programas_de_cierre(filas).items():
         if totales is None:
             continue
         vigente, devengado = totales
