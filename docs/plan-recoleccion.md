@@ -1,6 +1,6 @@
 # Plan de recolección (a revisar por @oracle antes de cualquier crawl)
-- Prioridad: ZIPs oficiales (sin Disallow). API `/wp-content/themes/` está **Disallow** en robots.txt: uso mínimo y solo con ok explícito.
-- Un worker, delay ≥10 s (Crawl-delay), backoff exponencial ante 429/5xx, parar ante 403. UA `gastos-abiertos-cba`.
+- Prioridad: ZIPs oficiales (sin Disallow). API `/wp-content/themes/` está **Disallow** en robots.txt y el sitio dio 403: **desde el 2026-11-16 la API no se usa** (v1 solo con ZIPs descargados a mano). Usarla otra vez requiere una decisión nueva y un OK explícito.
+- Un worker, delay ≥10 s (Crawl-delay), backoff exponencial ante 429/5xx, parar ante 403. UA `mirador-civico-cba` (antes `gastos-abiertos-cba`; cambió solo por el renombre del repo, ver `etapa1.md`).
 - Caché en disco por URL+body (hash), reanudable e idempotente; log con timestamp, endpoint, status, duración, ítems.
 - Estimación por ejercicio y año recomendado: se calcula en Etapa 1 (sonda mínima).
 

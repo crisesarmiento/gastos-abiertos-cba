@@ -103,9 +103,9 @@ La [nota de límites](desvios.md#pagado-mayor-que-devengado) conserva la misma a
 
 Cada marca enlaza al criterio y a la página de ejecuciones presupuestarias del Portal, donde se publica el ZIP de origen, y nombra el archivo XLSX de la corrida. GitHub Pages publica solo `web/`: los enlaces al criterio son estas **URL absolutas de GitHub**, no rutas relativas a `docs/`:
 
-- E1: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e1
-- E2: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#e2
-- `PD`: https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md#pagado-mayor-que-devengado
+- E1: https://github.com/crisesarmiento/mirador-civico-cba/blob/main/docs/criterios-observaciones.md#e1
+- E2: https://github.com/crisesarmiento/mirador-civico-cba/blob/main/docs/criterios-observaciones.md#e2
+- `PD`: https://github.com/crisesarmiento/mirador-civico-cba/blob/main/docs/criterios-observaciones.md#pagado-mayor-que-devengado
 
 Las PRs de UI verifican después del merge que el `href` devuelve 200. Cada detalle muestra el texto acordado «¿Algo no coincide? Avisá en Issues».
 

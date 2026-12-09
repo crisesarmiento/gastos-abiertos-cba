@@ -1,5 +1,5 @@
 [project]
-name = "gastos-abiertos-cba"
+name = "mirador-civico-cba"
 version = "0.0.1"
 requires-python = ">=3.12"
 [project.scripts]

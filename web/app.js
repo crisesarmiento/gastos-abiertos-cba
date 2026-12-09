@@ -367,8 +367,8 @@
   // ---------- Capa de marcas (#14) ----------
   // Un solo componente para PD, E1 y E2. El cálculo de cada tipo lo aportan #13, #15 y #16 en data/marcas.json;
   // acá solo viven el registro (etiqueta, alcance, prioridad, criterio), el render, el filtro y el aislamiento.
-  var CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
-  var ISSUES = 'https://github.com/crisesarmiento/gastos-abiertos-cba/issues';
+  var CRIT = 'https://github.com/crisesarmiento/mirador-civico-cba/blob/main/docs/criterios-observaciones.md';
+  var ISSUES = 'https://github.com/crisesarmiento/mirador-civico-cba/issues';
   var MK_NOTA = 'Esto es una anomalía en los datos, no una acusación.';
   var MK_FALLO = 'Las marcas no se pudieron calcular. Los datos y la búsqueda no cambian.';
   var MREG = {

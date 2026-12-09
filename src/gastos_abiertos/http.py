@@ -11,7 +11,7 @@ from pathlib import Path
 
 import requests
 
-DEFAULT_UA = "gastos-abiertos-cba (proyecto civico local; datos publicos del Portal de Transparencia)"
+DEFAULT_UA = "mirador-civico-cba (proyecto civico local; datos publicos del Portal de Transparencia)"
 DEFAULT_DELAY = 10.0
 DEFAULT_MAX_RETRIES = 3
 
