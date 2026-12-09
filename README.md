@@ -19,6 +19,8 @@ Se muestra CUIT, no razón social (el portal desde jul-2026 no la entrega; no se
 
 Criterios de observaciones y marcas de dato: [`docs/criterios-observaciones.md`](docs/criterios-observaciones.md). Casos no marcados y pedidos de datos: [límites de las observaciones](docs/desvios.md#limites-de-las-observaciones).
 
+Registro de decisiones del proyecto: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
 ## Atribución
 Datos: Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.gov.ar).
 
