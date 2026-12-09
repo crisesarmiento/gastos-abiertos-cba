@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements.txt
+      - name: Instalar dependencias
+        run: uv venv .venv && uv pip install -r requirements.txt --python .venv/bin/python
+      - name: Armar la DuckDB desde los CSV commiteados
+        run: .venv/bin/python scripts/build_db_from_processed.py
+      - name: pytest (con la base real)
+        env:
+          GASTOS_DB: data/processed/gastos.duckdb
+        run: |
+          set -o pipefail
+          .venv/bin/python -m pytest -q 2>&1 | tee pytest.log
+      - name: Fallar si algún test quedó salteado
+        run: |
+          if grep -Eiq '[0-9]+ skipped' pytest.log; then
+            echo "::error::Hay tests salteados en CI; revisá GASTOS_DB"; exit 1
+          fi
+
+  web:
+    name: chequeos de navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHROMIUM_PATH: /usr/bin/chromium
+      DETALLE_REPORT: ${{ github.workspace }}/reports/detalle-report.json
+      MARCAS_REPORT: ${{ github.workspace }}/reports/marcas-report.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/web/package-lock.json
+      - run: npm ci --prefix tests/web
+      - name: Verificar Chromium y python3
+        run: test -x "$CHROMIUM_PATH" && "$CHROMIUM_PATH" --version && python3 --version
+      - run: mkdir -p reports
+      - name: Chequeo de Detalle
+        run: node tests/web/detalle.check.mjs
+      - name: Chequeo de marcas
+        if: ${{ !cancelled() }}
+        run: node tests/web/marcas.check.mjs
+      - name: Subir reportes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-web
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14

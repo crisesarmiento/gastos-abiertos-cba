@@ -36,6 +36,15 @@ Se despliega sola con el workflow `.github/workflows/pages.yml` cada vez que se 
 
 Para actualizar los datos: `ingest-official` → `export_web` → commit de `web/data/` en una PR; al mergearla se vuelve a desplegar.
 
+## CI
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada PR a `main` y en cada push a `main`, sin filtros de paths, con dos jobs:
+
+- **`pytest`**: Python 3.12, uv y las versiones fijadas en `requirements.txt`. Reconstruye `data/processed/gastos.duckdb` desde los CSV de `data/processed/` con `scripts/build_db_from_processed.py` y corre `.venv/bin/python -m pytest -q` con `GASTOS_DB=data/processed/gastos.duckdb`. Esperado: **54 passed, 0 skipped**; falla si hay tests salteados.
+- **`chequeos de navegador`**: Node 22, `npm ci --prefix tests/web` y Chromium del runner (`CHROMIUM_PATH=/usr/bin/chromium`). Corre `node tests/web/detalle.check.mjs` y `node tests/web/marcas.check.mjs` (marcas corre aunque Detalle falle) y sube los reportes como artifact `reportes-web`, conservado 14 días.
+
+No usa secretos; tiene `permissions: contents: read` y checkout sin persistir credenciales. Los jobs tienen timeout de 10 y 15 minutos, respectivamente. El CI **todavía no es un check obligatorio para mergear**.
+
 ## Cómo correr (completo)
 1. `uv venv .venv && uv pip install -r requirements.txt --python .venv/bin/python`
 2. Poner los ZIP oficiales en `data/raw/zips/` (el sitio dio 403 a requests automáticos; `download-official` existe pero solo se probó con mocks).
