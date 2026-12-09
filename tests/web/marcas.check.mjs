@@ -9,15 +9,15 @@ import { chromium } from 'playwright-core';
 // Chequeo de la capa de marcas (#14). Los marcas.json de prueba se inyectan con page.route:
 // nunca se escriben en web/data; los casos «real» leen el marcas.json publicado. E2 se recalcula acá desde gastos.json (no es el cálculo de producción).
 const web = fileURLToPath(new URL('../../web/', import.meta.url));
-const reportPath = process.env.MARCAS_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'marcas-report.json');
+const reportPath = process.env.MARCAS_REPORT || join(tmpdir(), 'mirador-civico-cba', 'marcas-report.json');
 const report = { casos: {}, fallos: [], redBloqueada: [] };
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
 // Clave única de fila (#23): códigos de finalidad y función, sin índice ni nombres.
 const key = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.unidad, r.programa, r.partida_codigo, r.finalidad_cod, r.funcion_cod].join('|');
 const progKey = (r) => [r.tipo, r.ejercicio, r.jur_codigo, r.programa].join('|');
 const pesos = (c) => `$ ${new Intl.NumberFormat('es-AR').format(c / 100n)}`;
-const CRIT = 'https://github.com/crisesarmiento/gastos-abiertos-cba/blob/main/docs/criterios-observaciones.md';
-const ISSUES = 'https://github.com/crisesarmiento/gastos-abiertos-cba/issues';
+const CRIT = 'https://github.com/crisesarmiento/mirador-civico-cba/blob/main/docs/criterios-observaciones.md';
+const ISSUES = 'https://github.com/crisesarmiento/mirador-civico-cba/issues';
 const MSG_FALLO = 'Las marcas no se pudieron calcular. Los datos y la búsqueda no cambian.';
 const EXPECTED_PD = { 'AC-2024': 17, 'AC-2025': 32, 'AC-2026': 22, 'EMAEE-2024': 0, 'EMAEE-2025': 2 };
 const NOTA_PD = 'En los archivos oficiales, el pagado acumulado de esta fila supera al devengado acumulado. En general se paga lo que ya se devengó, así que lo esperable es que el pagado sea igual o menor. La diferencia puede venir de cómo la fuente registra o corta los datos, y con estos archivos no la podemos explicar. Esto es una anomalía en los datos, no una acusación. Fuente: transparencia.cba.gov.ar, ejecuciones presupuestarias.';

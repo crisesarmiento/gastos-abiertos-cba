@@ -1,4 +1,6 @@
-# gastos-abiertos-cba
+# mirador-civico-cba
+**Mirador Cívico Córdoba** · Proyecto ciudadano no oficial · Datos públicos de Córdoba. Es un solo portal con módulos; Gastos es el primero. Este repo se llamaba `gastos-abiertos-cba` hasta el 09/12/2026 (ver [D-004](docs/DECISIONS.md)). El plan para migrar a Astro está en [`docs/guia-astro.md`](docs/guia-astro.md).
+
 Scraper respetuoso y visualización estática de los gastos públicos de la Provincia de Córdoba. Inspirado en https://bsaenz.shinyapps.io/pauta-cordoba/ (pauta publicitaria), pero para todos los gastos. Proyecto cívico no oficial; la web está publicada en GitHub Pages (ver "Web publicada").
 
 **Estado: v1 completa (Etapa 4), web publicada en GitHub Pages.** ZIPs oficiales ingeridos (2024–jun 2026) desde descarga manual; la API no se usa (decisión del 2026-11-16).
@@ -15,7 +17,7 @@ Se muestra CUIT, no razón social (el portal desde jul-2026 no la entrega; no se
 `uv venv && uv pip install -r requirements.txt && python -m pytest` · CLI: `inventory`, `download-official`, `ingest-official`, `crawl-api --ejercicio YYYY [--jurisdiccion X --limit N --dry-run]`.
 
 ## Docs
-`docs/schema.sql`, `docs/validacion.md`, `docs/plan-recoleccion.md`.
+`docs/schema.sql`, `docs/validacion.md`, `docs/plan-recoleccion.md`, [`docs/guia-astro.md`](docs/guia-astro.md).
 
 Criterios de observaciones y marcas de dato: [`docs/criterios-observaciones.md`](docs/criterios-observaciones.md). Casos no marcados y pedidos de datos: [límites de las observaciones](docs/desvios.md#limites-de-las-observaciones).
 
@@ -28,7 +30,7 @@ Datos: Portal de Transparencia de la Provincia de Córdoba (transparencia.cba.go
 `PYTHONPATH=src python -m gastos_abiertos.export_web` genera `web/data/*.json` desde DuckDB; luego `python3 -m http.server -d web 8000` y abrir http://localhost:8000/. HTML/CSS/JS plano, sin CDN. v1 usa solo ZIP oficiales: sin CUIT, proveedor ni comprobantes (decisión del 2026-11-16: sin API).
 
 ## Web publicada
-URL: https://crisesarmiento.github.io/gastos-abiertos-cba/
+URL: https://crisesarmiento.github.io/mirador-civico-cba/
 
 Se despliega sola con el workflow `.github/workflows/pages.yml` cada vez que se pushea a `main` un cambio en `web/` (o a mano con "Run workflow"). Sirve la carpeta `web/` tal cual; no hay build ni scripts externos.
 
@@ -43,7 +45,7 @@ Para actualizar los datos: `ingest-official` → `export_web` → commit de `web
 
 Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
 Chequeo de marcas con `PD`, E1 y E2 publicados y fixtures E1/E2: `npm ci --prefix tests/web && node tests/web/marcas.check.mjs` (conteos de programas y filas E2 por vista, textos literales, cálculo y nota, teclado y mobile; mismo Chromium; reporte configurable con `MARCAS_REPORT`).
-El chequeo sirve `web/` solo en local y deja el reporte en `gastos-abiertos-cba/detalle-report.json` dentro del directorio temporal del sistema (`os.tmpdir()`, configurable con `DETALLE_REPORT`).
+El chequeo sirve `web/` solo en local y deja el reporte en `mirador-civico-cba/detalle-report.json` dentro del directorio temporal del sistema (`os.tmpdir()`, configurable con `DETALLE_REPORT`).
 
 En Detalle, «Ver todas las columnas» se conserva en el enlace con `todas=1` (se omite al apagarlo). Las dimensiones y los montos de la tabla son ordenables; «% del vigente» es informativo y no ordenable a propósito, sin botón ni flecha de orden.
 

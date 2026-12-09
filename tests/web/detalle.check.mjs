@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const web = fileURLToPath(new URL('../../web/', import.meta.url));
-const reportPath = process.env.DETALLE_REPORT || join(tmpdir(), 'gastos-abiertos-cba', 'detalle-report.json');
+const reportPath = process.env.DETALLE_REPORT || join(tmpdir(), 'mirador-civico-cba', 'detalle-report.json');
 const report = { viewports: {}, casos: {}, capturas: {}, fallos: [], redBloqueada: [] };
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
 const count = new Intl.NumberFormat('es-AR').format;

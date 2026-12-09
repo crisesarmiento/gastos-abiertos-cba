@@ -1,4 +1,4 @@
--- Esquema DuckDB de gastos-abiertos-cba (v1). Montos DECIMAL(18,2); fechas ISO; CUIT 11 dígitos.
+-- Esquema DuckDB de mirador-civico-cba (v1). Montos DECIMAL(18,2); fechas ISO; CUIT 11 dígitos.
 CREATE TABLE dim_ejercicio (ejercicio INTEGER PRIMARY KEY, id_vigencia INTEGER);          -- id_vigencia: id de API (cambia por año)
 CREATE TABLE dim_jurisdiccion (ejercicio INTEGER, codigo VARCHAR, nombre VARCHAR, tipo VARCHAR, -- tipo: AC | EMAEE
                                id_api INTEGER, PRIMARY KEY (ejercicio, codigo, tipo));

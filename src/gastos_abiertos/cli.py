@@ -1,4 +1,4 @@
-"""CLI de gastos-abiertos-cba. Etapa 0: esqueleto; los comandos se implementan por etapa."""
+"""CLI de mirador-civico-cba. Etapa 0: esqueleto; los comandos se implementan por etapa."""
 import argparse, sys
 
 
