@@ -96,9 +96,6 @@ def write_db(gastos, recursos, metas, out_dir):
           f'{r["unidad_codigo"]} - {r["unidad_nombre"]}', f'{r["programa_codigo"]} - {r["programa_nombre"]}',
           r["partida_principal"], f'{r["finalidad"]} - {r["finalidad_nombre"]}', f'{r["funcion"]} - {r["funcion_nombre"]}',
           r["presupuesto_vigente"], r["compromiso"], r["devengado"], r["pagado"], r["corrida_id"]) for r in gastos])
-    con.execute("""CREATE TABLE hecho_recurso (tipo VARCHAR, ejercicio INTEGER, mes INTEGER, fecha_corte DATE,
-        jurisdiccion VARCHAR, principal VARCHAR, parcial VARCHAR, sub_parcial VARCHAR,
-        presupuesto_vigente DECIMAL(18,2), recaudacion DECIMAL(18,2), corrida_id VARCHAR)""")
     if recursos:
         con.executemany("INSERT INTO hecho_recurso VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [(r["tipo"], r["AÑO"], r["MES"], r["fecha_corte"], r.get("JURISDICCION"), r["PRINCIPAL"], r.get("PARCIAL"),
@@ -106,8 +103,6 @@ def write_db(gastos, recursos, metas, out_dir):
     con.executemany("INSERT INTO meta_corrida VALUES (?,?,?,CURRENT_TIMESTAMP AT TIME ZONE 'UTC',?,?,?)",
                     [(m[0], m[1], m[2], m[4], m[5], m[6]) for m in metas])
     # vista: solo el último corte por (tipo, ejercicio) -> evita sumar acumulados dos veces
-    con.execute("""CREATE VIEW v_agregado_ultimo_corte AS SELECT * FROM hecho_agregado
-        QUALIFY fecha_corte = MAX(fecha_corte) OVER (PARTITION BY tipo, ejercicio)""")
     for t in ("hecho_agregado", "hecho_recurso", "dim_jurisdiccion", "dim_unidad", "dim_programa", "dim_partida"):
         con.execute(f"COPY {t} TO '{out_dir}/{t}.parquet' (FORMAT PARQUET)")
         con.execute(f"COPY {t} TO '{out_dir}/{t}.csv' (HEADER, DELIMITER ',')")

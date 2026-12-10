@@ -6,23 +6,20 @@ import duckdb
 
 
 RAIZ = Path(__file__).resolve().parents[1]
+PROCESSED = RAIZ / "data" / "processed"
 TABLAS = (
     "hecho_agregado", "hecho_recurso", "dim_jurisdiccion",
     "dim_unidad", "dim_programa", "dim_partida",
 )
 
 
-def main():
-    processed = RAIZ / "data" / "processed"
-    db = processed / "gastos.duckdb"
+def construir_base(processed=PROCESSED, db=None):
+    processed = Path(processed)
+    db = processed / "gastos.duckdb" if db is None else Path(db)
     if db.exists():
         db.unlink()
     with duckdb.connect(str(db)) as con:
         con.execute((RAIZ / "docs" / "schema.sql").read_text())
-        # Mismo esquema y vista que write_db en gastos_abiertos/ingest.py.
-        con.execute("""CREATE TABLE hecho_recurso (tipo VARCHAR, ejercicio INTEGER, mes INTEGER, fecha_corte DATE,
-            jurisdiccion VARCHAR, principal VARCHAR, parcial VARCHAR, sub_parcial VARCHAR,
-            presupuesto_vigente DECIMAL(18,2), recaudacion DECIMAL(18,2), corrida_id VARCHAR)""")
         for tabla in TABLAS:
             columnas = con.execute(f"DESCRIBE {tabla}").fetchall()
             # Tipos explícitos desde el destino: conserva DECIMAL y códigos con ceros.
@@ -31,8 +28,11 @@ def main():
                 f"INSERT INTO {tabla} BY NAME SELECT * FROM read_csv(?, header=true, types={tipos})",
                 [str(processed / f"{tabla}.csv")],
             )
-        con.execute("""CREATE VIEW v_agregado_ultimo_corte AS SELECT * FROM hecho_agregado
-            QUALIFY fecha_corte = MAX(fecha_corte) OVER (PARTITION BY tipo, ejercicio)""")
+    return db
+
+
+def main():
+    db = construir_base()
     print(f"Base reconstruida: {db}")
 
 
