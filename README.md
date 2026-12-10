@@ -36,12 +36,21 @@ Se despliega sola con el workflow `.github/workflows/pages.yml` cada vez que se 
 
 Para actualizar los datos: `ingest-official` → `export_web` → commit de `web/data/` en una PR; al mergearla se vuelve a desplegar.
 
+## CI
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada PR a `main` y en cada push a `main`, sin filtros de paths, con dos jobs:
+
+- **`pytest`**: Python 3.12, uv y las versiones fijadas en `requirements.txt`. Reconstruye `data/processed/gastos.duckdb` con `scripts/build_db_from_processed.py`: ejecuta `docs/schema.sql` (incluidos `hecho_recurso` y la vista `v_agregado_ultimo_corte`, compartidos con `write_db`) y carga los seis CSV de `data/processed/`. Corre `.venv/bin/python -m pytest -q` con `GASTOS_DB=data/processed/gastos.duckdb`. Esperado: **56 passed, 0 skipped**; falla si hay tests salteados.
+- **`chequeos de navegador`**: Node 22, `npm ci --prefix tests/web` y Chromium del runner (`CHROMIUM_PATH=/usr/bin/chromium`). Corre `node tests/web/detalle.check.mjs` y `node tests/web/marcas.check.mjs` (marcas corre aunque Detalle falle) y sube los reportes como artifact `reportes-web`, conservado 14 días.
+
+No usa secretos; tiene `permissions: contents: read` y checkout sin persistir credenciales. Los jobs tienen timeout de 10 y 15 minutos, respectivamente. El CI **todavía no es un check obligatorio para mergear**.
+
 ## Cómo correr (completo)
 1. `uv venv .venv && uv pip install -r requirements.txt --python .venv/bin/python`
 2. Poner los ZIP oficiales en `data/raw/zips/` (el sitio dio 403 a requests automáticos; `download-official` existe pero solo se probó con mocks).
 3. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.cli ingest-official` → `data/processed/` (DuckDB, Parquet, CSV, `validacion.json`).
 4. `PYTHONPATH=src .venv/bin/python -m gastos_abiertos.export_web` y `python3 -m http.server -d web 8000`.
-5. Tests: `.venv/bin/python -m pytest -q` (54 tests, sin red; incluye `PD`, E1 y E2 en centavos y contraste independiente con el CSV procesado). E1 y E2 cubren cierres de diciembre al grano de programa, separación por tipo/ejercicio/jurisdicción, casos borde y porcentaje truncado. E1 cubre la regla de nulos: si alguna partida no tiene vigente o devengado, no se evalúa el programa completo; vigente cero sí puede marcar E1. E2 verifica además el umbral documental, partidas sin vigente o devengado, exactamente 50 % y claves y filas publicadas contra el recálculo independiente. Para incluir los tests de la base real, usá `GASTOS_DB=/ruta/a/gastos.duckdb .venv/bin/python -m pytest -q` (54 passed); sin `GASTOS_DB`, los tests de la base real se saltean (52 passed, 2 skipped).
+5. Tests: `.venv/bin/python -m pytest -q` (56 tests, sin red; incluye `PD`, E1 y E2 en centavos, contraste independiente con el CSV procesado y paridad del esquema entre ingesta y CI). E1 y E2 cubren cierres de diciembre al grano de programa, separación por tipo/ejercicio/jurisdicción, casos borde y porcentaje truncado. E1 cubre la regla de nulos: si alguna partida no tiene vigente o devengado, no se evalúa el programa completo; vigente cero sí puede marcar E1. E2 verifica además el umbral documental, partidas sin vigente o devengado, exactamente 50 % y claves y filas publicadas contra el recálculo independiente. Para incluir los tests de la base real, usá `GASTOS_DB=/ruta/a/gastos.duckdb .venv/bin/python -m pytest -q` (56 passed); sin `GASTOS_DB`, los tests de la base real se saltean (54 passed, 2 skipped).
 
 Chequeo de Detalle en navegador: `npm ci --prefix tests/web && node tests/web/detalle.check.mjs` (usa Chromium del sistema; ruta alternativa con `CHROMIUM_PATH`).
 Chequeo de marcas con `PD`, E1 y E2 publicados y fixtures E1/E2: `npm ci --prefix tests/web && node tests/web/marcas.check.mjs` (conteos de programas y filas E2 por vista, textos literales, cálculo y nota, teclado y mobile; mismo Chromium; reporte configurable con `MARCAS_REPORT`).

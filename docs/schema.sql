@@ -20,3 +20,12 @@ CREATE TABLE hecho_devengado_item (
   id_devengado BIGINT, n_item INTEGER, cantidad DECIMAL(18,4), importe DECIMAL(18,2), nombre_objeto VARCHAR, nombre VARCHAR);
 CREATE TABLE meta_corrida (
   corrida_id VARCHAR PRIMARY KEY, fuente VARCHAR, url VARCHAR, fecha_utc TIMESTAMP, filas BIGINT, sha256 VARCHAR, notas VARCHAR);
+
+CREATE TABLE hecho_recurso (
+  tipo VARCHAR, ejercicio INTEGER, mes INTEGER, fecha_corte DATE,
+  jurisdiccion VARCHAR, principal VARCHAR, parcial VARCHAR, sub_parcial VARCHAR,
+  presupuesto_vigente DECIMAL(18,2), recaudacion DECIMAL(18,2), corrida_id VARCHAR);
+
+-- vista: solo el último corte por (tipo, ejercicio) -> evita sumar acumulados dos veces
+CREATE VIEW v_agregado_ultimo_corte AS SELECT * FROM hecho_agregado
+  QUALIFY fecha_corte = MAX(fecha_corte) OVER (PARTITION BY tipo, ejercicio);
